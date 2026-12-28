@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ctypes
 import math
 
 from PySide6.QtCore import (
@@ -87,6 +88,28 @@ class FloatingPill(QWidget):
         self._target_rect_size = (PILL_MIN_W, PILL_COMPACT_H)
         self.resize(PILL_MIN_W + 32, PILL_COMPACT_H + 28)
         self.setWindowOpacity(0.0)
+        self._dwm_applied = False
+
+    def _disable_win11_border(self) -> None:
+        """Disable Windows 11 DWM outer border and automatic frame rounding."""
+        if self._dwm_applied:
+            return
+        try:
+            hwnd = int(self.winId())
+            dwmapi = ctypes.windll.dwmapi
+            # DWMWA_WINDOW_CORNER_PREFERENCE (33) = DWMWCP_DONOTROUND (1)
+            pref = ctypes.c_int(1)
+            dwmapi.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(pref), ctypes.sizeof(pref))
+            # DWMWA_BORDER_COLOR (34) = DWMWA_COLOR_NONE (0xFFFFFFFE)
+            none_color = ctypes.c_uint(0xFFFFFFFE)
+            dwmapi.DwmSetWindowAttribute(hwnd, 34, ctypes.byref(none_color), ctypes.sizeof(none_color))
+            self._dwm_applied = True
+        except Exception:
+            pass
+
+    def showEvent(self, event) -> None:  # noqa: ANN001
+        super().showEvent(event)
+        self._disable_win11_border()
 
     def apply_style(
         self,
