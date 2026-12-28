@@ -23,9 +23,42 @@ class TestConfig(unittest.TestCase):
         self.assertEqual(apply_text_polish(text, s), text)
 
     def test_text_polish_enabled(self) -> None:
-        s = Settings(polish_enabled=True)
+        s = Settings(
+            polish_enabled=True,
+            polish_rules=[
+                {"from": "یال ای", "to": "یال a"},
+                {"from": "به بی وصل", "to": "به b وصل"},
+            ],
+        )
         text = "اگر یال ای را به بی وصل کنیم"
         self.assertEqual(apply_text_polish(text, s), "اگر یال a را به b وصل کنیم")
+
+    def test_text_polish_disabled_rule_skipped(self) -> None:
+        s = Settings(
+            polish_enabled=True,
+            polish_rules=[
+                {"from": "ای", "to": "a", "enabled": False},
+                {"from": "بی", "to": "b", "enabled": True, "whole_word": True},
+            ],
+        )
+        self.assertEqual(apply_text_polish("ای و بی", s), "ای و b")
+
+    def test_text_polish_whole_word_safety(self) -> None:
+        s = Settings(
+            polish_enabled=True,
+            polish_rules=[{"from": "ای", "to": "a", "enabled": True, "whole_word": True}],
+        )
+        self.assertEqual(apply_text_polish("ایران و یال ای", s), "ایران و یال a")
+
+    def test_text_polish_longer_rule_precedence(self) -> None:
+        s = Settings(
+            polish_enabled=True,
+            polish_rules=[
+                {"from": "ای", "to": "X", "enabled": True, "whole_word": True},
+                {"from": "یال ای", "to": "یال a", "enabled": True, "whole_word": False},
+            ],
+        )
+        self.assertEqual(apply_text_polish("یال ای", s), "یال a")
 
     def test_find_model_fallback(self) -> None:
         self.assertEqual(find_model("en-fa.tzf")["id"], "en-fa")

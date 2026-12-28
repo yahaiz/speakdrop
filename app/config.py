@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -45,12 +46,16 @@ AVAILABLE_MODELS: list[dict[str, Any]] = [
     },
 ]
 
-DEFAULT_POLISH_RULES: list[dict[str, str]] = [
-    {"from": "یال ای", "to": "یال a"},
-    {"from": "یال بی", "to": "یال b"},
-    {"from": "به بی وصل", "to": "به b وصل"},
-    {"from": "به ای وصل", "to": "به a وصل"},
-]
+POLISH_PRESETS: dict[str, list[dict[str, Any]]] = {
+    "math_graph": [
+        {"from": "یال ای", "to": "یال a", "enabled": True, "whole_word": False},
+        {"from": "یال بی", "to": "یال b", "enabled": True, "whole_word": False},
+        {"from": "به ای وصل", "to": "به a وصل", "enabled": True, "whole_word": False},
+        {"from": "به بی وصل", "to": "به b وصل", "enabled": True, "whole_word": False},
+    ],
+}
+
+DEFAULT_POLISH_RULES: list[dict[str, Any]] = []
 
 
 def model_exists(model_file: str) -> bool:
@@ -82,7 +87,7 @@ class Settings:
     pill_y: int | None = None
     start_with_windows: bool = False
     polish_enabled: bool = False
-    polish_rules: list[dict[str, str]] = field(
+    polish_rules: list[dict[str, Any]] = field(
         default_factory=lambda: [dict(r) for r in DEFAULT_POLISH_RULES]
     )
 
@@ -153,10 +158,20 @@ def clear_history() -> None:
 def apply_text_polish(text: str, settings: Settings) -> str:
     if not settings.polish_enabled or not text:
         return text
+    rules = [
+        r
+        for r in settings.polish_rules
+        if r.get("enabled", True) and str(r.get("from", "")).strip()
+    ]
+    # Apply longer phrases first so specific rules win over shorter overlaps.
+    rules.sort(key=lambda r: len(str(r["from"])), reverse=True)
     out = text
-    for rule in settings.polish_rules:
-        src = rule.get("from", "")
-        dst = rule.get("to", "")
-        if src:
+    for rule in rules:
+        src = str(rule["from"])
+        dst = str(rule.get("to", ""))
+        if rule.get("whole_word", False):
+            pattern = rf"(?<![\w\u200c]){re.escape(src)}(?![\w\u200c])"
+            out = re.sub(pattern, dst, out)
+        else:
             out = out.replace(src, dst)
     return out

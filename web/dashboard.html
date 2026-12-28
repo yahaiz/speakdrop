@@ -487,7 +487,95 @@
     transition: border 0.18s ease;
   }
   .search-input:focus, textarea:focus { border-color: var(--accent); }
-  textarea { min-height: 170px; resize: vertical; line-height: 1.65; }
+
+  /* Structured Text Polish Controls */
+  .add-rule-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+  }
+  .rule-input {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    font-size: 13px;
+    padding: 8px 12px;
+    border-radius: 9px;
+    border: 1px solid var(--border-soft);
+    background: var(--bg);
+    color: var(--text);
+    outline: none;
+    transition: border 0.18s ease;
+  }
+  .rule-input:focus { border-color: var(--accent); }
+  .rule-arrow {
+    color: var(--muted);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  .rule-arrow svg { width: 15px; height: 15px; }
+  html[dir="rtl"] .rule-arrow svg { transform: scaleX(-1); }
+
+  .rule-pair {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
+  }
+  .rule-src { font-size: 13px; font-weight: 500; color: var(--text); }
+  .rule-dst { font-size: 13px; font-weight: 600; color: var(--accent); unicode-bidi: isolate; }
+  .rule-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .word-chip {
+    border: 1px solid var(--border-soft);
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 10.5px;
+    font-weight: 500;
+    padding: 3px 8px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    white-space: nowrap;
+  }
+  .word-chip.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .rule-row-off .rule-pair { opacity: 0.45; }
+  .trash-btn:hover { color: var(--danger); background: rgba(239, 68, 68, 0.08); }
+
+  .polish-empty {
+    padding: 24px 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    text-align: center;
+  }
+  .polish-empty span { font-size: 12.5px; color: var(--muted); }
+
+  .test-output {
+    padding: 11px 18px 14px;
+    border-top: 1px solid var(--divider);
+    font-size: 13.5px;
+    line-height: 1.65;
+    min-height: 44px;
+    color: var(--text);
+  }
+  .test-output mark {
+    background: var(--accent-soft);
+    color: var(--accent);
+    padding: 1px 5px;
+    border-radius: 5px;
+    font-weight: 600;
+  }
+  .test-output .muted { color: var(--muted); font-size: 12.5px; }
 
   .toast {
     position: fixed;
@@ -689,16 +777,39 @@
         <h2 class="page-title" data-i18n="nav_polish"></h2>
         <p class="page-sub" data-i18n="polish_sub"></p>
 
+        <div class="group-label first" data-i18n="polish_status_lbl"></div>
         <div class="group">
           <div class="g-row">
-            <div class="row-meta"><span class="row-title" data-i18n="chk_polish"></span><span class="row-sub" data-i18n="polish_hint"></span></div>
+            <div class="row-meta">
+              <span class="row-title" data-i18n="chk_polish"></span>
+              <span class="row-sub" data-i18n="polish_toggle_sub"></span>
+            </div>
             <button class="switch" id="sw-polish"></button>
           </div>
         </div>
-        <div style="height:12px"></div>
-        <textarea id="rules-box" spellcheck="false"></textarea>
-        <div style="margin-top:12px;display:flex;justify-content:flex-end">
-          <button class="pill-btn" id="btn-save-rules" data-i18n="btn_save"></button>
+
+        <div class="group-label" data-i18n="polish_add_lbl"></div>
+        <div class="group">
+          <div class="add-rule-row">
+            <input class="rule-input" id="rule-from" />
+            <span class="rule-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></span>
+            <input class="rule-input" id="rule-to" />
+            <button class="pill-btn" id="btn-add-rule" data-i18n="polish_add_btn"></button>
+          </div>
+        </div>
+
+        <div class="group-label" style="display:flex;justify-content:space-between;align-items:center">
+          <span data-i18n="polish_rules_lbl"></span>
+          <button class="soft-btn" id="btn-add-preset" data-i18n="polish_preset_btn" style="padding:3px 10px;font-size:11px"></button>
+        </div>
+        <div class="group" id="rules-list"></div>
+
+        <div class="group-label" data-i18n="polish_test_lbl"></div>
+        <div class="group">
+          <div class="add-rule-row">
+            <input class="rule-input" id="polish-test-input" />
+          </div>
+          <div class="test-output" id="polish-test-output"></div>
         </div>
       </section>
     </main>
@@ -710,6 +821,15 @@
 <script>
 const COPY_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
 const CHECK_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+const ARROW_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`;
+const TRASH_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`;
+
+const MATH_PRESET = [
+  { from: "یال ای", to: "یال a", enabled: true, whole_word: false },
+  { from: "یال بی", to: "یال b", enabled: true, whole_word: false },
+  { from: "به ای وصل", to: "به a وصل", enabled: true, whole_word: false },
+  { from: "به بی وصل", to: "به b وصل", enabled: true, whole_word: false },
+];
 
 const I18N = {
   fa: {
@@ -736,9 +856,23 @@ const I18N = {
     history_sub: "آخرین متن‌های تبدیل‌شده روی این دستگاه",
     history_search: "جستجو...", history_clear: "پاک کردن همه",
     history_empty: "هنوز متنی ثبت نشده است.", copied: "کپی شد", saved: "ذخیره شد",
-    polish_sub: "اصلاح خودکار حروف انگلیسی و ریاضی",
-    chk_polish: "فعال‌سازی قوانین", polish_hint: "هر خط یک قانون با => (مثال: یال ای => یال a)",
-    btn_save: "ذخیره",
+    polish_sub: "اصلاح خودکار عبارت‌ها و حروف انگلیسی/ریاضی پس از تبدیل صوت",
+    polish_status_lbl: "وضعیت",
+    chk_polish: "فعال‌سازی اصلاح متن",
+    polish_toggle_sub: "تغییرات بلافاصله و خودکار ذخیره می‌شوند",
+    polish_add_lbl: "افزودن قانون جدید",
+    polish_from_ph: "عبارت اشتباه (مثلاً یال ای)",
+    polish_to_ph: "جایگزین شود با (مثلاً یال a)",
+    polish_add_btn: "افزودن",
+    polish_rules_lbl: "قوانین فعال",
+    polish_preset_btn: "+ نمونه‌ی ریاضی و گراف",
+    polish_empty: "هنوز قانونی اضافه نشده است.",
+    polish_whole: "کلمه‌ی کامل",
+    polish_test_lbl: "آزمایش زنده",
+    polish_test_ph: "یک جمله‌ی آزمایشی بنویسید...",
+    polish_test_empty: "نتیجه‌ی اصلاح‌شده اینجا نمایش داده می‌شود.",
+    polish_added: "قانون اضافه شد",
+    polish_preset_added: "قوانین نمونه اضافه شدند",
   },
   en: {
     dir: "ltr",
@@ -764,9 +898,23 @@ const I18N = {
     history_sub: "Recent local transcripts",
     history_search: "Search...", history_clear: "Clear all",
     history_empty: "No transcriptions yet.", copied: "Copied", saved: "Saved",
-    polish_sub: "Refine technical or math notation after dictation",
-    chk_polish: "Enable rules", polish_hint: "One rule per line using =>",
-    btn_save: "Save",
+    polish_sub: "Automatically refine phrases and English/math terms after dictation",
+    polish_status_lbl: "Status",
+    chk_polish: "Enable text polish",
+    polish_toggle_sub: "All changes are saved automatically",
+    polish_add_lbl: "Add rule",
+    polish_from_ph: "Find phrase (e.g. edge ay)",
+    polish_to_ph: "Replace with (e.g. edge a)",
+    polish_add_btn: "Add",
+    polish_rules_lbl: "Rules",
+    polish_preset_btn: "+ Math & Graph preset",
+    polish_empty: "No rules added yet.",
+    polish_whole: "Whole word",
+    polish_test_lbl: "Live test",
+    polish_test_ph: "Type a sample sentence...",
+    polish_test_empty: "Transformed output appears here.",
+    polish_added: "Rule added",
+    polish_preset_added: "Preset rules added",
   },
 };
 
@@ -821,6 +969,10 @@ function applyThemeAndLang() {
   document.body.classList.toggle("theme-dark", dark);
   document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
   document.getElementById("history-search").placeholder = t("history_search");
+  const rf = document.getElementById("rule-from"), rt = document.getElementById("rule-to"), pt = document.getElementById("polish-test-input");
+  if (rf) rf.placeholder = t("polish_from_ph");
+  if (rt) rt.placeholder = t("polish_to_ph");
+  if (pt) pt.placeholder = t("polish_test_ph");
 }
 
 function moveFlyingPill() {
@@ -907,11 +1059,130 @@ function renderAll() {
   document.getElementById("sw-startup").classList.toggle("on", !!s.start_with_windows);
   document.getElementById("sw-polish").classList.toggle("on", !!s.polish_enabled);
 
-  const box = document.getElementById("rules-box");
-  if (document.activeElement !== box) {
-    box.value = (s.polish_rules || []).map(r => `${r.from} => ${r.to}`).join("\n");
-  }
+  renderPolishRules();
+  renderPolishPreview();
   renderHistory();
+}
+
+function escapeRegex(str) {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function renderPolishRules() {
+  const list = state.settings.polish_rules || [];
+  const box = document.getElementById("rules-list");
+  if (!box) return;
+  if (!list.length) {
+    box.innerHTML = `<div class="polish-empty">
+      <span>${t("polish_empty")}</span>
+      <button class="soft-btn" onclick="applyMathPreset()">${t("polish_preset_btn")}</button>
+    </div>`;
+    return;
+  }
+  box.innerHTML = list.map((r, i) => {
+    const enabled = r.enabled !== false;
+    const whole = !!r.whole_word;
+    return `<div class="g-row ${enabled ? "" : "rule-row-off"}">
+      <div class="rule-pair">
+        <span class="rule-src">${esc(r.from)}</span>
+        <span class="rule-arrow">${ARROW_ICON}</span>
+        <span class="rule-dst">${esc(r.to)}</span>
+      </div>
+      <div class="rule-actions">
+        <button class="word-chip ${whole ? "active" : ""}" onclick="toggleRuleWhole(${i})">${t("polish_whole")}</button>
+        <button class="switch ${enabled ? "on" : ""}" onclick="toggleRuleEnabled(${i})"></button>
+        <button class="icon-btn trash-btn" onclick="deleteRule(${i})" title="Delete">${TRASH_ICON}</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function renderPolishPreview() {
+  const outEl = document.getElementById("polish-test-output");
+  const inpEl = document.getElementById("polish-test-input");
+  if (!outEl || !inpEl) return;
+  const raw = inpEl.value;
+  if (!raw) {
+    outEl.innerHTML = `<span class="muted">${t("polish_test_empty")}</span>`;
+    return;
+  }
+  const active = (state.settings.polish_rules || [])
+    .filter(r => r.enabled !== false && String(r.from || "").trim())
+    .sort((a, b) => String(b.from).length - String(a.from).length);
+
+  let html = esc(raw);
+  // Apply highlighting with placeholder tokens to avoid nested replacement artifacts.
+  const tokens = [];
+  for (const r of active) {
+    const src = esc(String(r.from));
+    const dst = esc(String(r.to || ""));
+    const re = r.whole_word
+      ? new RegExp(`(?<![\\w\\u200c])${escapeRegex(src)}(?![\\w\\u200c])`, "g")
+      : new RegExp(escapeRegex(src), "g");
+    html = html.replace(re, () => {
+      const idx = tokens.length;
+      tokens.push(`<mark>${dst}</mark>`);
+      return `__TINYASR_TOK_${idx}__`;
+    });
+  }
+  html = html.replace(/__TINYASR_TOK_(\d+)__/g, (_, i) => tokens[Number(i)]);
+  outEl.innerHTML = html;
+}
+
+function addRule() {
+  const fEl = document.getElementById("rule-from");
+  const tEl = document.getElementById("rule-to");
+  const src = fEl.value.trim();
+  const dst = tEl.value.trim();
+  if (!src) { fEl.focus(); return; }
+  const rules = [...(state.settings.polish_rules || [])];
+  rules.unshift({ from: src, to: dst, enabled: true, whole_word: true });
+  fEl.value = "";
+  tEl.value = "";
+  fEl.focus();
+  sendPatch({ polish_rules: rules });
+  renderPolishRules();
+  renderPolishPreview();
+  toast(t("polish_added"));
+}
+
+function toggleRuleEnabled(i) {
+  const rules = [...(state.settings.polish_rules || [])];
+  if (!rules[i]) return;
+  rules[i] = { ...rules[i], enabled: rules[i].enabled === false };
+  sendPatch({ polish_rules: rules });
+  renderPolishRules();
+  renderPolishPreview();
+}
+
+function toggleRuleWhole(i) {
+  const rules = [...(state.settings.polish_rules || [])];
+  if (!rules[i]) return;
+  rules[i] = { ...rules[i], whole_word: !rules[i].whole_word };
+  sendPatch({ polish_rules: rules });
+  renderPolishRules();
+  renderPolishPreview();
+}
+
+function deleteRule(i) {
+  const rules = [...(state.settings.polish_rules || [])];
+  rules.splice(i, 1);
+  sendPatch({ polish_rules: rules });
+  renderPolishRules();
+  renderPolishPreview();
+}
+
+function applyMathPreset() {
+  const existing = new Set((state.settings.polish_rules || []).map(r => r.from));
+  const merged = [...(state.settings.polish_rules || [])];
+  for (const r of MATH_PRESET) {
+    if (!existing.has(r.from)) merged.push({ ...r });
+  }
+  sendPatch({ polish_rules: merged, polish_enabled: true });
+  document.getElementById("sw-polish").classList.add("on");
+  renderPolishRules();
+  renderPolishPreview();
+  toast(t("polish_preset_added"));
 }
 
 function renderHistory() {
@@ -929,6 +1200,7 @@ document.querySelectorAll(".nav-btn").forEach(btn => {
     btn.classList.add("active");
     document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
     document.getElementById("page-" + btn.dataset.page).classList.add("active");
+    document.querySelector("main").scrollTop = 0;
     if (btn.dataset.page === "history") bridge?.requestState();
   };
 });
@@ -946,14 +1218,11 @@ document.getElementById("sw-polish").onclick = () => { sendPatch({ polish_enable
 document.getElementById("btn-preview").onclick = () => bridge?.previewPill();
 document.getElementById("btn-clear-history").onclick = () => { bridge?.clearHistory(); state.history = []; renderAll(); };
 document.getElementById("history-search").oninput = renderHistory;
-document.getElementById("btn-save-rules").onclick = () => {
-  const rules = document.getElementById("rules-box").value.split(/\r?\n/)
-    .filter(l => l.includes("=>"))
-    .map(l => { const [a, ...b] = l.split("=>"); return { from: a.trim(), to: b.join("=>").trim() }; })
-    .filter(r => r.from);
-  sendPatch({ polish_rules: rules });
-  toast(t("saved"));
-};
+document.getElementById("btn-add-rule").onclick = addRule;
+document.getElementById("btn-add-preset").onclick = applyMathPreset;
+document.getElementById("rule-from").addEventListener("keydown", ev => { if (ev.key === "Enter") addRule(); });
+document.getElementById("rule-to").addEventListener("keydown", ev => { if (ev.key === "Enter") addRule(); });
+document.getElementById("polish-test-input").oninput = renderPolishPreview;
 
 const capBtn = document.getElementById("btn-cap-hk");
 capBtn.onclick = () => { capturing = true; capBtn.textContent = t("hotkey_press"); };
