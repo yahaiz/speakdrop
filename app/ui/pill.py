@@ -83,12 +83,9 @@ class FloatingPill(QWidget):
         self._hide_timer.timeout.connect(self.fade_out)
 
         self.resize(PILL_MAX_W + PAD_X, PILL_EXPANDED_H + PAD_Y)
-        self._dwm_applied = False
 
     def _disable_win11_border(self) -> None:
-        """Eliminate Windows 11 DWM border, rounding, and CS_DROPSHADOW ghost box."""
-        if self._dwm_applied:
-            return
+        """Eliminate Windows 11 DWM border, rounding, and CS_DROPSHADOW ghost box on every show."""
         try:
             hwnd = int(self.winId())
             user32 = ctypes.windll.user32
@@ -109,14 +106,13 @@ class FloatingPill(QWidget):
             if style & cs_dropshadow:
                 set_cls(hwnd, gcl_style, style & ~cs_dropshadow)
 
-            # Disable DWM non-client rendering, corner rounding, and border color.
+            # Re-apply DWM attributes every time the window is shown (Win11 resets them on hide/show).
             nc_disabled = ctypes.c_int(1)
             dwmapi.DwmSetWindowAttribute(hwnd, 2, ctypes.byref(nc_disabled), ctypes.sizeof(nc_disabled))
             no_round = ctypes.c_int(1)
             dwmapi.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(no_round), ctypes.sizeof(no_round))
             no_color = ctypes.c_uint(0xFFFFFFFE)
             dwmapi.DwmSetWindowAttribute(hwnd, 34, ctypes.byref(no_color), ctypes.sizeof(no_color))
-            self._dwm_applied = True
         except Exception:
             pass
 
