@@ -284,11 +284,11 @@ class DictationController(QObject):
     def preview_pill(self, duration_ms: int = 2200) -> None:
         lang = self._settings.ui_lang
         samples = {
-            "fa": "اگر یال a را به b وصل کنیم، گراف connected می‌شود.",
-            "ar": "يمكنك التحدث بالعربية أو English بسلاسة.",
-            "ru": "Можно говорить по-русски и вставлять English слова.",
-            "de": "Du kannst einfach auf Deutsch diktieren.",
-            "en": "If we connect edge a to b, the graph becomes connected.",
+            "fa": "سلام، چطوری؟ امروز ساعت ۳ جلسه داریم.",
+            "ar": "مرحباً، كيف حالك؟ لدينا اجتماع اليوم.",
+            "ru": "Привет! Сегодня в 3 часа встреча.",
+            "de": "Hallo! Wir treffen uns heute um 15 Uhr.",
+            "en": "Hello! Let's catch up today at 3 PM.",
         }
         hints = {
             "fa": "رها کنید",

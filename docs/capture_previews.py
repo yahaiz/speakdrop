@@ -51,7 +51,7 @@ def main() -> int:
         "listening",
         tr("fa", "pill_listening"),
         hint_text=tr("fa", "pill_hold_hint", hotkey="Alt + Space"),
-        preview_text="اگر یال a را به b وصل کنیم، گراف connected می‌شود.",
+        preview_text="سلام، چطوری؟ امروز ساعت ۳ جلسه داریم.",
     )
     pill_en.setWindowOpacity(1.0)
     save_widget_on_backdrop(pill_en, ASSETS / "pill-listening-dark.png", QColor("#0B0E14"))

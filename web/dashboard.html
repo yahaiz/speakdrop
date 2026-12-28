@@ -192,54 +192,171 @@
     margin-bottom: 20px;
   }
 
-  /* Responsive Appearance Split (Gallery + Dynamic Mini-Monitor) */
-  .appearance-split {
-    display: grid;
-    grid-template-columns: 1.32fr 1fr;
-    gap: 14px;
-    align-items: stretch;
+  /* Unified Capsule Studio Card */
+  .studio-card {
+    background: var(--group);
+    border-radius: 16px;
+    box-shadow: var(--group-shadow);
+    overflow: hidden;
   }
-  @media (max-width: 820px) {
-    .appearance-split { grid-template-columns: 1fr; }
-  }
-  .appearance-split .group {
+  .studio-stage {
+    position: relative;
+    padding: 22px 24px 18px;
+    background: linear-gradient(180deg, #eaeff5 0%, #dfe6ef 100%);
     display: flex;
     flex-direction: column;
-    justify-content: center;
+    align-items: center;
+    gap: 8px;
+  }
+  body.theme-dark .studio-stage {
+    background: linear-gradient(180deg, #16181f 0%, #0f1116 100%);
+  }
+  .studio-screen {
+    position: relative;
+    width: 100%;
+    max-width: 520px;
+    height: 158px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.42);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    overflow: hidden;
+    direction: ltr;
+  }
+  body.theme-dark .studio-screen {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .studio-tb {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 8px;
+    height: 10px;
+    border-radius: 5px;
+    background: rgba(15, 23, 42, 0.08);
+  }
+  body.theme-dark .studio-tb { background: rgba(255, 255, 255, 0.07); }
+
+  .sz {
+    position: absolute;
+    width: 33.33%;
+    height: 45%;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+  }
+  .sz::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--muted);
+    opacity: 0.40;
+    transition: all 0.2s var(--ease);
+  }
+  .sz:hover::after {
+    opacity: 1;
+    transform: scale(1.45);
+    background: var(--accent);
+  }
+  .sz[data-pos="top-left"] { top: 6px; left: 0; }
+  .sz[data-pos="top-center"] { top: 6px; left: 33.33%; }
+  .sz[data-pos="top-right"] { top: 6px; left: 66.66%; }
+  .sz[data-pos="bottom-left"] { bottom: 20px; left: 0; }
+  .sz[data-pos="bottom-center"] { bottom: 20px; left: 33.33%; }
+  .sz[data-pos="bottom-right"] { bottom: 20px; left: 66.66%; }
+
+  /* Floating preview capsule inside studio screen */
+  .fp {
+    position: absolute;
+    width: 118px;
+    height: 28px;
+    border-radius: 999px;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 11px;
+    direction: ltr;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.20);
+    transition: left 0.42s cubic-bezier(0.34, 1.2, 0.64, 1), top 0.42s cubic-bezier(0.34, 1.2, 0.64, 1);
+  }
+  .fp .mwave { gap: 2px; height: 11px; }
+  .fp .mwave i { width: 2px; }
+  .fp .morb { width: 10px; height: 10px; }
+  .fp .mline { height: 3px; }
+
+  .studio-swatches {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    padding: 16px 18px;
+    border-top: 1px solid var(--divider);
+  }
+  @media (max-width: 680px) {
+    .studio-swatches { grid-template-columns: repeat(2, 1fr); }
+  }
+  .swatch-btn {
+    border: 1.5px solid var(--border-soft);
+    background: var(--bg);
+    border-radius: 12px;
+    padding: 10px 12px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text);
+    text-align: start;
+    transition: all 0.18s var(--ease);
+  }
+  .swatch-btn:hover { border-color: var(--muted); }
+  .swatch-btn.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .swatch-dot {
+    width: 24px;
+    height: 16px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    border: 1px solid rgba(255,255,255,0.16);
+  }
+  .swatch-dot i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    display: block;
+  }
+  .sd-obsidian { background: #12161e; } .sd-obsidian i { background: #2dd4bf; }
+  .sd-island { background: #050507; } .sd-island i { background: #818cf8; }
+  .sd-porcelain { background: #ffffff; border-color: rgba(15,23,42,0.15); } .sd-porcelain i { background: #0d9488; }
+  .sd-pearl { background: #22252d; } .sd-pearl i { background: #f4f4f5; }
+  .sd-frost_island { background: #f1f5f9; border-color: rgba(15,23,42,0.12); } .sd-frost_island i { background: #0ea5e9; }
+  .sd-titanium { background: linear-gradient(180deg, #1d222b, #0e1014); } .sd-titanium i { background: #38bdf8; }
+
+  .studio-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 18px;
+    border-top: 1px solid var(--divider);
+    font-size: 12px;
+    color: var(--muted);
   }
   .theme-ic {
     width: 13px; height: 13px;
     vertical-align: -2px;
     margin-inline-end: 5px;
-  }
-  .style-card { position: relative; }
-  .style-check {
-    position: absolute;
-    top: 12px;
-    inset-inline-end: 12px;
-    width: 17px;
-    height: 17px;
-    border-radius: 50%;
-    background: var(--accent);
-    color: var(--accent-fg);
-    display: none;
-    place-items: center;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.22);
-  }
-  .style-check svg { width: 10px; height: 10px; }
-  .style-card.active .style-check { display: grid; }
-  .pos-footer {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    flex-wrap: wrap;
-    margin-top: 2px;
-  }
-  .pos-badge {
-    font-size: 11.5px;
-    font-weight: 500;
-    color: var(--muted);
   }
   .link-reset {
     border: none;
@@ -249,21 +366,9 @@
     font-size: 11.5px;
     font-weight: 600;
     cursor: pointer;
-    padding: 0 4px;
+    margin-inline-start: 8px;
   }
   .link-reset:hover { text-decoration: underline; }
-  /* Dynamic mini-pill inside monitor mirrors real selected capsule */
-  .fp {
-    position: absolute; width: 72px; height: 18px; border-radius: 999px;
-    pointer-events: none; display: flex; align-items: center; gap: 5px; padding: 0 7px;
-    direction: ltr;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.22);
-    transition: left 0.38s cubic-bezier(0.34, 1.25, 0.64, 1), top 0.38s cubic-bezier(0.34, 1.25, 0.64, 1);
-  }
-  .fp .mwave { gap: 1.5px; height: 9px; }
-  .fp .mwave i { width: 1.6px; }
-  .fp .morb { width: 8px; height: 8px; }
-  .fp .mline { height: 2.5px; }
 
   .group-label {
     font-size: 11.5px;
@@ -739,13 +844,8 @@
 
       <!-- APPEARANCE -->
       <section class="page" id="page-appearance">
-        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap">
-          <div>
-            <h2 class="page-title" data-i18n="nav_appearance"></h2>
-            <p class="page-sub" data-i18n="appearance_sub"></p>
-          </div>
-          <button class="soft-btn" id="btn-preview-app" data-i18n="btn_preview_pill"></button>
-        </div>
+        <h2 class="page-title" data-i18n="nav_appearance"></h2>
+        <p class="page-sub" data-i18n="appearance_sub"></p>
 
         <div class="group-label first" data-i18n="dashboard_theme"></div>
         <div class="group">
@@ -769,35 +869,29 @@
           </div>
         </div>
 
-        <div class="appearance-split" style="margin-top:18px">
-          <div>
-            <div class="group-label first" data-i18n="lbl_pill_style"></div>
-            <div class="group">
-              <div class="style-grid" id="style-grid"></div>
+        <div class="group-label" data-i18n="lbl_pill_style"></div>
+        <div class="studio-card">
+          <div class="studio-stage">
+            <div class="studio-screen">
+              <button class="sz" data-pos="top-left" aria-label="top-left"></button>
+              <button class="sz" data-pos="top-center" aria-label="top-center"></button>
+              <button class="sz" data-pos="top-right" aria-label="top-right"></button>
+              <button class="sz" data-pos="bottom-left" aria-label="bottom-left"></button>
+              <button class="sz" data-pos="bottom-center" aria-label="bottom-center"></button>
+              <button class="sz" data-pos="bottom-right" aria-label="bottom-right"></button>
+              <div class="fp mp-obsidian" id="fp"><span class="mwave"><i></i><i></i><i></i><i></i></span><span class="mline"></span></div>
+              <div class="studio-tb"></div>
             </div>
           </div>
-          <div>
-            <div class="group-label first" data-i18n="lbl_position"></div>
-            <div class="group">
-              <div class="monitor-box">
-                <div class="monitor">
-                  <button class="sz" data-pos="top-left" aria-label="top-left"></button>
-                  <button class="sz" data-pos="top-center" aria-label="top-center"></button>
-                  <button class="sz" data-pos="top-right" aria-label="top-right"></button>
-                  <button class="sz" data-pos="bottom-left" aria-label="bottom-left"></button>
-                  <button class="sz" data-pos="bottom-center" aria-label="bottom-center"></button>
-                  <button class="sz" data-pos="bottom-right" aria-label="bottom-right"></button>
-                  <div class="fp mp-obsidian" id="fp"><span class="mwave"><i></i><i></i><i></i><i></i></span><span class="mline"></span></div>
-                  <div class="monitor-tb"></div>
-                </div>
-                <div class="m-stand"></div>
-                <div class="m-base"></div>
-                <div class="pos-footer">
-                  <span class="pos-badge" id="pos-label"></span>
-                  <button class="link-reset" id="btn-reset-pos" style="display:none" data-i18n="pos_reset"></button>
-                </div>
-              </div>
+
+          <div class="studio-swatches" id="style-grid"></div>
+
+          <div class="studio-footer">
+            <div>
+              <span id="pos-label"></span>
+              <button class="link-reset" id="btn-reset-pos" style="display:none" data-i18n="pos_reset"></button>
             </div>
+            <button class="soft-btn" id="btn-preview-app" data-i18n="btn_preview_pill"></button>
           </div>
         </div>
       </section>
@@ -1190,8 +1284,8 @@ function moveFlyingPill() {
 
   const col = pos.endsWith("left") ? "left" : pos.endsWith("right") ? "right" : "center";
   const row = pos.startsWith("top") ? "top" : "bottom";
-  fp.style.left = { left: "12px", center: "calc(50% - 36px)", right: "calc(100% - 84px)" }[col];
-  fp.style.top = row === "top" ? "12px" : "calc(100% - 42px)";
+  fp.style.left = { left: "16px", center: "calc(50% - 59px)", right: "calc(100% - 134px)" }[col];
+  fp.style.top = row === "top" ? "14px" : "calc(100% - 52px)";
 
   const posLbl = document.getElementById("pos-label");
   const resetBtn = document.getElementById("btn-reset-pos");
@@ -1238,19 +1332,16 @@ function renderAll() {
   document.getElementById("ov-model").textContent = am ? am.label : s.model_file;
   renderRows(document.getElementById("ov-recent"), (state.history || []).slice(0, 4));
 
-  document.getElementById("style-grid").innerHTML = STYLES.map(st => {
-    const ind = st.orb ? `<span class="morb"></span>` : `<span class="mwave"><i></i><i></i><i></i><i></i></span>`;
-    return `<div class="style-card ${s.pill_style === st.id ? "active" : ""}" data-style="${st.id}">
-      <span class="style-check">${CHECK_ICON}</span>
-      <div class="stage ${st.light ? "light" : ""}"><div class="mpill mp-${st.id}">${ind}<span class="mline"></span></div></div>
-      <div class="sname">${st.name}</div>
-    </div>`;
-  }).join("");
-  document.querySelectorAll(".style-card").forEach(el => {
+  document.getElementById("style-grid").innerHTML = STYLES.map(st =>
+    `<button class="swatch-btn ${s.pill_style === st.id ? "active" : ""}" data-style="${st.id}">
+      <span class="swatch-dot sd-${st.id}"><i></i></span>
+      <span>${st.name}</span>
+    </button>`
+  ).join("");
+  document.querySelectorAll(".swatch-btn").forEach(el => {
     el.onclick = () => {
       sendPatch({ pill_style: el.dataset.style });
       renderAll();
-      // Auto-preview selected capsule live on the desktop.
       bridge?.previewPill();
     };
   });
