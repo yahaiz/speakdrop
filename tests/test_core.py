@@ -20,7 +20,7 @@ class TestConfig(unittest.TestCase):
         self.assertEqual(s.model_file, "en-fa.tzf")
         self.assertEqual(s.lang, "fa")
         self.assertFalse(s.sound_cues)
-        self.assertEqual(s.sound_pack, "bubble")
+        self.assertEqual(s.sound_pack, "wood")
         self.assertEqual(s.sound_volume, 45)
 
     def test_text_polish_disabled_by_default(self) -> None:

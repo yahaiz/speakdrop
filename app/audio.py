@@ -14,7 +14,7 @@ from PySide6.QtCore import QObject, Signal
 TARGET_RATE = 16000
 CHUNK_SAMPLES = 640  # 40 ms at 16 kHz
 SAMPLE_RATE = 44100
-SOUND_PACKS = ("bubble", "wood", "glass", "click")
+SOUND_PACKS = ("wood", "bubble", "glass")
 _CUE_CACHE: dict[tuple[str, str, int], bytes] = {}
 
 
@@ -100,7 +100,7 @@ def _mix_at(base: np.ndarray, voice: np.ndarray, offset_s: float) -> np.ndarray:
 
 
 def _build_cue_wav(pack: str, kind: str, volume: float) -> bytes:
-    pack = pack if pack in SOUND_PACKS else "bubble"
+    pack = pack if pack in SOUND_PACKS else "wood"
     vol_bucket = int(round(max(0.0, min(1.0, volume)) * 20)) * 5  # cache at 5% steps
     key = (pack, kind, vol_bucket)
     if key in _CUE_CACHE:
@@ -140,16 +140,6 @@ def _build_cue_wav(pack: str, kind: str, volume: float) -> bytes:
         else:
             mix = _mix_at(mix, _synth_voice(520, 470, 0.14, overtone=0.10, attack_s=0.004, decay_k=16.0), 0.0)
 
-    else:  # "click"
-        cutoff, tail_ms = 1900.0, 8.0
-        if kind == "start":
-            mix = _mix_at(mix, _synth_voice(580, 400, 0.024, overtone=0.15, attack_s=0.001, decay_k=85.0), 0.0)
-        elif kind == "done":
-            mix = _mix_at(mix, _synth_voice(720, 520, 0.022, overtone=0.12, attack_s=0.001, decay_k=90.0), 0.0)
-            mix = _mix_at(mix, _synth_voice(900, 680, 0.024, overtone=0.10, attack_s=0.001, decay_k=85.0), 0.032)
-        else:
-            mix = _mix_at(mix, _synth_voice(400, 250, 0.022, overtone=0.12, attack_s=0.001, decay_k=90.0), 0.0)
-
     wav_bytes = _to_stereo_wav(mix, cutoff_hz=cutoff, volume=vol_bucket / 100.0, tail_ms=tail_ms)
     _CUE_CACHE[key] = wav_bytes
     return wav_bytes
@@ -168,7 +158,7 @@ def list_input_devices() -> list[tuple[int, str]]:
     return devices
 
 
-def play_cue(kind: str, enabled: bool = False, pack: str = "bubble", volume: float = 0.45) -> None:
+def play_cue(kind: str, enabled: bool = False, pack: str = "wood", volume: float = 0.45) -> None:
     """Play a gentle, non-blocking stereo micro-earcon."""
     if not enabled or volume <= 0.0:
         return

@@ -843,10 +843,9 @@
           <div class="g-row" id="sound-pack-row" style="flex-wrap:wrap">
             <span class="row-title" data-i18n="sound_pack_lbl"></span>
             <div class="seg" id="seg-sound-pack">
-              <button data-val="bubble">Bubble</button>
               <button data-val="wood">Wood</button>
+              <button data-val="bubble">Bubble</button>
               <button data-val="glass">Glass</button>
-              <button data-val="click">Click</button>
             </div>
           </div>
           <div class="g-row" id="sound-vol-row">
@@ -1155,7 +1154,7 @@ let state = {
     hotkey: "ctrl+space", recording_mode: "hold", model_file: "en-fa.tzf",
     lang: "fa", ui_lang: "fa", theme: "light", pill_style: "obsidian",
     pill_position: "bottom-center", mic_device: null, auto_paste: true,
-    sound_cues: false, sound_pack: "bubble", sound_volume: 45, start_with_windows: false, polish_enabled: false, polish_rules: []
+    sound_cues: false, sound_pack: "wood", sound_volume: 45, start_with_windows: false, polish_enabled: false, polish_rules: []
   },
   models: [], mics: [], history: [], engine_state: "ready", system_dark: false,
 };
@@ -1290,7 +1289,7 @@ function renderAll() {
   document.getElementById("sw-sound").classList.toggle("on", !!s.sound_cues);
   document.getElementById("sound-pack-row").style.display = s.sound_cues ? "flex" : "none";
   document.getElementById("sound-vol-row").style.display = s.sound_cues ? "flex" : "none";
-  document.querySelectorAll("#seg-sound-pack button").forEach(b => b.classList.toggle("active", b.dataset.val === (s.sound_pack || "bubble")));
+  document.querySelectorAll("#seg-sound-pack button").forEach(b => b.classList.toggle("active", b.dataset.val === (s.sound_pack || "wood")));
   const vol = s.sound_volume ?? 45;
   document.getElementById("sound-vol").value = vol;
   document.getElementById("sound-vol-val").textContent = `${vol}%`;
