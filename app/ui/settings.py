@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 from app.audio import list_input_devices
 from app.config import AVAILABLE_MODELS, Settings, find_model, model_exists
 from app.i18n import UI_LANGUAGES, is_rtl, tr
-from app.ui.theme import dialog_qss, resolve_palette
+from app.ui.theme import PILL_STYLE_ORDER, dialog_qss, resolve_palette
 
 STARTUP_REG_PATH = r"Software\Microsoft\Windows\CurrentVersion\Run"
 STARTUP_APP_NAME = "TinyASRDesktop"
@@ -222,10 +222,25 @@ class SettingsDialog(QDialog):
         self._select_data(self.cmb_theme, self._settings.theme)
         f_app.addRow(tr(lang, "lbl_theme"), self.cmb_theme)
 
+        self.cmb_pill_style = QComboBox()
+        self.cmb_pill_style.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.cmb_pill_style.setMinimumContentsLength(18)
+        for sid in PILL_STYLE_ORDER:
+            self.cmb_pill_style.addItem(tr(lang, f"style_{sid}"), sid)
+        self._select_data(self.cmb_pill_style, self._settings.pill_style)
+        f_app.addRow(tr(lang, "lbl_pill_style"), self.cmb_pill_style)
+
         self.cmb_pos = QComboBox()
-        self.cmb_pos.addItem(tr(lang, "pos_bottom"), "bottom-center")
-        self.cmb_pos.addItem(tr(lang, "pos_top"), "top-center")
-        self.cmb_pos.addItem(tr(lang, "pos_custom"), "custom")
+        for key, val in (
+            ("pos_bottom", "bottom-center"),
+            ("pos_bottom_left", "bottom-left"),
+            ("pos_bottom_right", "bottom-right"),
+            ("pos_top", "top-center"),
+            ("pos_top_left", "top-left"),
+            ("pos_top_right", "top-right"),
+            ("pos_custom", "custom"),
+        ):
+            self.cmb_pos.addItem(tr(lang, key), val)
         self._select_data(self.cmb_pos, self._settings.pill_position)
         f_app.addRow(tr(lang, "lbl_position"), self.cmb_pos)
         bl.addWidget(c_app)
@@ -323,6 +338,7 @@ class SettingsDialog(QDialog):
         s.mic_device = self.cmb_mic.currentData()
         s.ui_lang = str(self.cmb_ui_lang.currentData())
         s.theme = str(self.cmb_theme.currentData())
+        s.pill_style = str(self.cmb_pill_style.currentData())
         s.pill_position = str(self.cmb_pos.currentData())
         s.auto_paste = self.chk_paste.isChecked()
         s.restore_clipboard = self.chk_restore.isChecked()

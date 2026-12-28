@@ -34,7 +34,6 @@ from app.server import LocalAssetServer
 from app.ui.history import HistoryDialog
 from app.ui.pill import FloatingPill
 from app.ui.settings import SettingsDialog
-from app.ui.theme import resolve_palette
 from app.ui.tray import TrayController
 
 
@@ -98,14 +97,13 @@ class DictationController(QObject):
         self._tray.quit_requested.connect(self.quit)
 
     def _apply_theme_and_layout(self) -> None:
-        palette = resolve_palette(self._settings.theme)
         custom_pos = (
             (self._settings.pill_x, self._settings.pill_y)
             if self._settings.pill_x is not None and self._settings.pill_y is not None
             else None
         )
         self._pill.apply_style(
-            palette=palette,
+            style_id=self._settings.pill_style,
             rtl=is_rtl(self._settings.ui_lang),
             position_mode=self._settings.pill_position,
             custom_pos=custom_pos,

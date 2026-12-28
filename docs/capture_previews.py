@@ -17,7 +17,6 @@ from app.config import Settings
 from app.i18n import is_rtl, tr
 from app.ui.pill import FloatingPill
 from app.ui.settings import SettingsDialog
-from app.ui.theme import DARK, LIGHT
 
 ASSETS = ROOT / "docs" / "assets"
 ASSETS.mkdir(parents=True, exist_ok=True)
@@ -42,7 +41,7 @@ def main() -> int:
 
     # 1. Floating Pill (Listening with live waveform + bilingual preview)
     pill_en = FloatingPill()
-    pill_en.apply_style(DARK, rtl=True, position_mode="bottom-center")
+    pill_en.apply_style("obsidian", rtl=True, position_mode="bottom-center")
     pill_en.set_level(0.78)
     pill_en._bars = [0.28, 0.56, 0.88, 0.62, 0.96, 0.72, 0.44, 0.68, 0.30]
     pill_en.show_state(
@@ -56,7 +55,7 @@ def main() -> int:
 
     # 2. Floating Pill (Done checkmark state)
     pill_done = FloatingPill()
-    pill_done.apply_style(DARK, rtl=False, position_mode="bottom-center")
+    pill_done.apply_style("obsidian", rtl=False, position_mode="bottom-center")
     pill_done.show_state("done", tr("en", "pill_done"), preview_text="")
     pill_done._done_progress = 0.5
     pill_done.setWindowOpacity(1.0)

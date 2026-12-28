@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>TinyASR Desktop — Capsule Design Concepts</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Vazirmatn:wght@400;500;600&display=swap');
+
+  :root {
+    --page-bg: #0b0e14;
+    --page-panel: rgba(255, 255, 255, 0.04);
+    --page-border: rgba(255, 255, 255, 0.10);
+    --page-text: #eef2f7;
+    --page-muted: #8b96a8;
+    --accent: #2dd4bf;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: "Inter", "Vazirmatn", system-ui, sans-serif;
+    background: var(--page-bg);
+    color: var(--page-text);
+    min-height: 100vh;
+    padding: 36px 28px 64px;
+    transition: background 0.35s ease, color 0.35s ease;
+  }
+
+  body.bg-dusk {
+    background:
+      radial-gradient(circle at 18% 20%, rgba(56, 189, 248, 0.22), transparent 42%),
+      radial-gradient(circle at 82% 18%, rgba(167, 139, 250, 0.22), transparent 40%),
+      radial-gradient(circle at 50% 88%, rgba(45, 212, 191, 0.16), transparent 45%),
+      #0f1420;
+  }
+
+  body.bg-light {
+    --page-panel: rgba(15, 23, 42, 0.04);
+    --page-border: rgba(15, 23, 42, 0.12);
+    --page-text: #0f172a;
+    --page-muted: #64748b;
+    background:
+      radial-gradient(circle at 20% 20%, rgba(45, 212, 191, 0.12), transparent 45%),
+      radial-gradient(circle at 80% 80%, rgba(99, 102, 241, 0.10), transparent 45%),
+      #f2f5f9;
+  }
+
+  .wrap { max-width: 1120px; margin: 0 auto; }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 18px;
+    margin-bottom: 28px;
+  }
+
+  h1 {
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    margin-bottom: 6px;
+  }
+
+  .subtitle {
+    font-size: 13.5px;
+    color: var(--page-muted);
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .seg {
+    display: inline-flex;
+    background: var(--page-panel);
+    border: 1px solid var(--page-border);
+    border-radius: 10px;
+    padding: 3px;
+    gap: 2px;
+  }
+
+  .seg button {
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    border: none;
+    background: transparent;
+    color: var(--page-muted);
+    padding: 6px 11px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+
+  .seg button.active {
+    background: var(--accent);
+    color: #071315;
+    font-weight: 600;
+  }
+
+  .seg button:not(.active):hover { color: var(--page-text); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(490px, 1fr));
+    gap: 18px;
+  }
+
+  @media (max-width: 560px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: var(--page-panel);
+    border: 1px solid var(--page-border);
+    border-radius: 18px;
+    padding: 20px 22px 24px;
+    backdrop-filter: blur(12px);
+  }
+
+  .card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 4px;
+  }
+
+  .card-title { font-size: 15px; font-weight: 600; }
+  .card-tag {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--page-muted);
+    border: 1px solid var(--page-border);
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+
+  .card-desc {
+    font-size: 12.5px;
+    color: var(--page-muted);
+    margin-bottom: 20px;
+  }
+
+  .stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    padding: 18px 12px;
+    border-radius: 14px;
+    background: rgba(0, 0, 0, 0.18);
+  }
+
+  body.bg-light .stage { background: rgba(15, 23, 42, 0.05); }
+
+  /* Shared Pill Skeleton */
+  .pill {
+    position: relative;
+    width: 100%;
+    max-width: 440px;
+    transition: all 0.25s ease;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .pill[dir="rtl"] { font-family: "Vazirmatn", "Inter", sans-serif; }
+  .pill[dir="ltr"] { font-family: "Inter", "Vazirmatn", sans-serif; }
+
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .row-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .status {
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .hint {
+    font-size: 11px;
+    opacity: 0.62;
+    white-space: nowrap;
+  }
+
+  .preview {
+    font-size: 13px;
+    line-height: 1.5;
+    opacity: 0.88;
+    padding-inline-start: 2px;
+  }
+
+  /* Keycap */
+  .kbd {
+    display: inline-block;
+    font-family: "Inter", monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 5px;
+    border: 1px solid currentColor;
+    opacity: 0.55;
+    margin-inline: 1px;
+    direction: ltr;
+  }
+
+  /* Waveform */
+  .wave {
+    display: inline-flex;
+    align-items: center;
+    gap: 2.5px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+
+  .wave i {
+    display: block;
+    width: 2.6px;
+    border-radius: 99px;
+    background: currentColor;
+    height: 6px;
+    animation: bounce 1.05s ease-in-out infinite;
+  }
+
+  .wave i:nth-child(2) { animation-delay: 0.12s; }
+  .wave i:nth-child(3) { animation-delay: 0.24s; }
+  .wave i:nth-child(4) { animation-delay: 0.36s; }
+  .wave i:nth-child(5) { animation-delay: 0.18s; }
+  .wave i:nth-child(6) { animation-delay: 0.30s; }
+  .wave i:nth-child(7) { animation-delay: 0.08s; }
+
+  @keyframes bounce {
+    0%, 100% { height: 5px; opacity: 0.55; }
+    50% { height: 18px; opacity: 1; }
+  }
+
+  /* Refining shimmer */
+  body.state-refining .wave i {
+    animation-duration: 0.65s;
+    opacity: 0.72;
+  }
+
+  /* Checkmark badge */
+  .check {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .spinner {
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.18);
+    border-top-color: currentColor;
+    animation: spin 0.75s linear infinite;
+    flex-shrink: 0;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Hide preview/hint in done/empty states */
+  body.state-done .preview,
+  body.state-done .hint,
+  body.state-empty .preview,
+  body.state-empty .hint { display: none; }
+
+  body.lang-fa .pill[dir="ltr"] { display: none; }
+  body.lang-en .pill[dir="rtl"] { display: none; }
+
+  /* ---------------- 1. OBSIDIAN GLASS ---------------- */
+  .p-obsidian {
+    background: rgba(18, 22, 30, 0.86);
+    backdrop-filter: blur(22px) saturate(140%);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 26px;
+    padding: 13px 18px;
+    color: #f1f5f9;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+  .p-obsidian .wave, .p-obsidian .spinner { color: #2dd4bf; }
+  .p-obsidian .check { background: #2dd4bf; color: #06211e; box-shadow: 0 0 0 4px rgba(45, 212, 191, 0.18); }
+
+  /* ---------------- 2. DYNAMIC ISLAND ---------------- */
+  .p-island {
+    background: #050507;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 999px;
+    padding: 11px 20px;
+    color: #ffffff;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+  }
+  .p-island .orb {
+    width: 18px; height: 18px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #67e8f9, #6366f1 68%, #1e1b4b);
+    box-shadow: 0 0 14px rgba(99, 102, 241, 0.65);
+    animation: pulse-orb 1.5s ease-in-out infinite;
+    flex-shrink: 0;
+  }
+  @keyframes pulse-orb {
+    0%, 100% { transform: scale(0.92); opacity: 0.9; }
+    50% { transform: scale(1.08); opacity: 1; }
+  }
+  .p-island .wave, .p-island .spinner { color: #818cf8; }
+  .p-island .check { background: #34d399; color: #052e16; }
+
+  /* ---------------- 3. PORCELAIN FROSTED ---------------- */
+  .p-porcelain {
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(15, 23, 42, 0.10);
+    border-radius: 26px;
+    padding: 13px 18px;
+    color: #0f172a;
+    box-shadow: 0 16px 36px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+  .p-porcelain .wave, .p-porcelain .spinner { color: #0d9488; }
+  .p-porcelain .check { background: #0d9488; color: #ffffff; box-shadow: 0 0 0 4px rgba(13, 148, 136, 0.14); }
+  .p-porcelain .spinner { border-color: rgba(15, 23, 42, 0.12); border-top-color: #0d9488; }
+
+  /* ---------------- 4. SMOKED PEARL (MONOCHROME) ---------------- */
+  .p-pearl {
+    background: rgba(28, 30, 36, 0.82);
+    backdrop-filter: blur(24px) saturate(130%);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+    padding: 12px 20px;
+    color: #f4f4f5;
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+  .p-pearl .wave, .p-pearl .spinner { color: #f4f4f5; }
+  .p-pearl .check { background: #f4f4f5; color: #18181b; box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.14); }
+  .p-pearl .spinner { border-color: rgba(255, 255, 255, 0.20); border-top-color: #f4f4f5; }
+
+  /* ---------------- 5. FROST ISLAND (DAYLIGHT ORB) ---------------- */
+  .p-frost-island {
+    background: rgba(255, 255, 255, 0.80);
+    backdrop-filter: blur(24px) saturate(160%);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 999px;
+    padding: 11px 20px;
+    color: #0f172a;
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  }
+  .p-frost-island .orb {
+    width: 18px; height: 18px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #5eead4, #0ea5e9 70%, #0369a1);
+    box-shadow: 0 0 14px rgba(14, 165, 233, 0.42);
+    animation: pulse-orb 1.5s ease-in-out infinite;
+    flex-shrink: 0;
+  }
+  .p-frost-island .wave, .p-frost-island .spinner { color: #0284c7; }
+  .p-frost-island .check { background: #0d9488; color: #ffffff; box-shadow: 0 0 0 4px rgba(13, 148, 136, 0.14); }
+  .p-frost-island .spinner { border-color: rgba(15, 23, 42, 0.12); border-top-color: #0284c7; }
+
+  /* ---------------- 6. TITANIUM EDGE ---------------- */
+  .p-titanium {
+    background: linear-gradient(180deg, rgba(24, 27, 34, 0.95), rgba(14, 16, 20, 0.96));
+    border: 1px solid rgba(203, 213, 225, 0.16);
+    border-radius: 26px;
+    padding: 13px 18px;
+    color: #f8fafc;
+    box-shadow:
+      0 20px 44px rgba(0, 0, 0, 0.55),
+      inset 0 1px 0 rgba(226, 232, 240, 0.24),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+  }
+  .p-titanium .wave, .p-titanium .spinner { color: #38bdf8; }
+  .p-titanium .check { background: #38bdf8; color: #082f49; box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.18); }
+  .p-titanium .spinner { border-color: rgba(148, 163, 184, 0.22); border-top-color: #38bdf8; }
+
+  .dot-muted {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: #64748b; flex-shrink: 0;
+  }
+
+  footer {
+    margin-top: 28px;
+    text-align: center;
+    font-size: 12.5px;
+    color: var(--page-muted);
+  }
+</style>
+</head>
+<body class="bg-dusk state-listening lang-both">
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>TinyASR Desktop — Capsule Concepts</h1>
+        <div class="subtitle">Pick your favorite direction. All designs support RTL Persian, LTR English, and smooth animations.</div>
+      </div>
+      <div class="controls">
+        <div class="seg" id="state-seg">
+          <button data-state="listening" class="active">Listening</button>
+          <button data-state="refining">Refining</button>
+          <button data-state="done">Inserted</button>
+          <button data-state="empty">No speech</button>
+        </div>
+        <div class="seg" id="lang-seg">
+          <button data-lang="both" class="active">Both</button>
+          <button data-lang="fa">فارسی</button>
+          <button data-lang="en">English</button>
+        </div>
+        <div class="seg" id="bg-seg">
+          <button data-bg="dusk" class="active">Dusk</button>
+          <button data-bg="dark">Dark</button>
+          <button data-bg="light">Light</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="grid" id="grid"></div>
+
+    <footer>
+      Tell me the number (1 to 6) — or a mix like "shape of #2 with border of #4" — and I will build it right into the Windows app.
+    </footer>
+  </div>
+
+<script>
+const CONCEPTS = [
+  { num: 1, cls: "p-obsidian", title: "1. Obsidian Glass", tag: "Kept · Minimal", desc: "Smoked translucent graphite, crisp hairline edge, calm teal waveform." },
+  { num: 2, cls: "p-island", title: "2. Dynamic Island", tag: "Kept · Ultra-Clean", desc: "Pure velvet black pill with a glowing breathing orb and tight geometry." },
+  { num: 3, cls: "p-porcelain", title: "3. Porcelain Frosted", tag: "Kept · Light", desc: "Soft milky daylight glass with high readability on bright desktops." },
+  { num: 4, cls: "p-pearl", title: "4. Smoked Pearl", tag: "New · Monochrome", desc: "Neutral frosted charcoal pill with pure white waveform bars. Zero neon." },
+  { num: 5, cls: "p-frost-island", title: "5. Frost Island", tag: "New · Daylight Orb", desc: "Translucent white capsule paired with a soft cyan-sky breathing orb." },
+  { num: 6, cls: "p-titanium", title: "6. Titanium Edge", tag: "New · Pro Matte", desc: "Deep slate matte finish, metallic silver top highlight, crisp sky-blue bars." },
+];
+
+const COPY = {
+  fa: {
+    listening: "در حال گوش دادن...",
+    refining: "در حال نهایی‌سازی...",
+    done: "درج شد",
+    empty: "صدایی تشخیص داده نشد",
+    preview: "اگر یال a را به b وصل کنیم، گراف connected می‌شود.",
+    hint: `<span class="kbd">Ctrl</span><span class="kbd">Space</span> رها کنید`,
+  },
+  en: {
+    listening: "Listening...",
+    refining: "Finalizing...",
+    done: "Inserted",
+    empty: "No speech detected",
+    preview: "If we connect edge a to b, the graph becomes connected.",
+    hint: `Release <span class="kbd">Ctrl</span><span class="kbd">Space</span>`,
+  },
+};
+
+function iconHtml(concept, state) {
+  if (state === "done") return `<span class="check">✓</span>`;
+  if (state === "empty") return `<span class="dot-muted"></span>`;
+  if (state === "refining") return `<span class="spinner"></span>`;
+  if (concept.cls === "p-island" || concept.cls === "p-frost-island") return `<span class="orb"></span>`;
+  return `<span class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>`;
+}
+
+function render() {
+  const state = document.body.className.match(/state-(\w+)/)[1];
+  const grid = document.getElementById("grid");
+  grid.innerHTML = CONCEPTS.map(c => {
+    const buildPill = lang => {
+      const t = COPY[lang];
+      const div = c.cls === "p-monolith" ? `<div class="divider"></div>` : "";
+      return `
+        <div class="pill ${c.cls}" dir="${lang === "fa" ? "rtl" : "ltr"}">
+          <div class="row">
+            <div class="row-left">
+              ${iconHtml(c, state)}
+              <span class="status">${t[state]}</span>
+            </div>
+            <span class="hint">${t.hint}</span>
+          </div>
+          ${div}
+          <div class="preview">${t.preview}</div>
+        </div>
+      `;
+    };
+    return `
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">${c.title}</div>
+          <div class="card-tag">${c.tag}</div>
+        </div>
+        <div class="card-desc">${c.desc}</div>
+        <div class="stage">
+          ${buildPill("fa")}
+          ${buildPill("en")}
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function bindSeg(id, prefix, reRender = false) {
+  const seg = document.getElementById(id);
+  seg.addEventListener("click", ev => {
+    const btn = ev.target.closest("button");
+    if (!btn) return;
+    seg.querySelectorAll("button").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    const val = btn.dataset[prefix];
+    document.body.className = document.body.className.replace(new RegExp(`\\b${prefix}-\\w+\\b`), "") + ` ${prefix}-${val}`;
+    document.body.className = document.body.className.trim().replace(/\s+/g, " ");
+    if (reRender) render();
+  });
+}
+
+bindSeg("state-seg", "state", true);
+bindSeg("lang-seg", "lang", false);
+bindSeg("bg-seg", "bg", false);
+render();
+</script>
+</body>
+</html>

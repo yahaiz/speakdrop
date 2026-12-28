@@ -72,11 +72,12 @@ class Settings:
     lang: str = "fa"
     ui_lang: str = "fa"  # "en", "fa", "ru", "de", "ar"
     theme: str = "dark"  # "dark", "light", "system"
+    pill_style: str = "obsidian"  # "obsidian", "island", "porcelain", "pearl", "frost_island", "titanium"
     mic_device: int | None = None  # None = system default
     auto_paste: bool = True
     restore_clipboard: bool = True
     sound_cues: bool = True
-    pill_position: str = "bottom-center"  # "bottom-center", "top-center", "custom"
+    pill_position: str = "bottom-center"  # bottom-center/left/right, top-center/left/right, custom
     pill_x: int | None = None
     pill_y: int | None = None
     start_with_windows: bool = False
