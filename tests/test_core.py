@@ -48,8 +48,9 @@ class TestI18nAndHotkeys(unittest.TestCase):
         self.assertFalse(is_rtl("de"))
 
     def test_tr_format(self) -> None:
-        self.assertIn("Alt + Space", tr("en", "pill_hold_hint", hotkey="Alt + Space"))
-        self.assertEqual(format_hotkey_display("alt+space"), "Alt + Space")
+        self.assertEqual(tr("en", "pill_hold_hint"), "Release")
+        self.assertEqual(tr("fa", "pill_hold_hint"), "رها کنید")
+        self.assertEqual(format_hotkey_display("ctrl+space"), "Ctrl + Space")
 
 
 if __name__ == "__main__":
