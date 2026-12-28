@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 
 from app.audio import SAMPLE_RATE, SOUND_PACKS, _build_cue_wav
-from app.config import Settings, apply_text_polish, find_model
+from app.config import Settings, apply_text_polish, find_model, format_srt, format_txt
 from app.hotkeys import format_hotkey_display
 from app.i18n import STRINGS, UI_LANGUAGES, is_rtl, tr
 from app.ui.pill import _Spring
@@ -17,6 +17,7 @@ class TestConfig(unittest.TestCase):
         s = Settings()
         self.assertEqual(s.hotkey, "ctrl+space")
         self.assertEqual(s.recording_mode, "hold")
+        self.assertEqual(s.insert_mode, "batch")
         self.assertEqual(s.model_file, "en-fa.tzf")
         self.assertEqual(s.lang, "fa")
         self.assertFalse(s.sound_cues)
@@ -124,6 +125,32 @@ class TestSoundEngine(unittest.TestCase):
                     self.assertEqual(wf.getsampwidth(), 2)
                     self.assertEqual(wf.getframerate(), SAMPLE_RATE)
                     self.assertGreater(wf.getnframes(), 100)
+
+
+class TestExportFormatting(unittest.TestCase):
+    def test_format_txt(self) -> None:
+        out = format_txt([{"text": "سلام"}, {"text": "خوبی؟"}])
+        self.assertEqual(out, "سلام\n\nخوبی؟\n")
+
+    def test_format_srt_with_word_timestamps(self) -> None:
+        entry = {
+            "text": "سلام چطوری؟ خوبی؟",
+            "words": [
+                {"text": "سلام", "start": 0.0, "end": 0.5},
+                {"text": "چطوری؟", "start": 0.5, "end": 1.2},
+                {"text": "خوبی؟", "start": 1.5, "end": 2.2},
+            ],
+        }
+        srt = format_srt(entry)
+        self.assertIn("00:00:00,000 --> 00:00:01,200", srt)
+        self.assertIn("سلام چطوری؟", srt)
+        self.assertIn("00:00:01,500 --> 00:00:02,200", srt)
+        self.assertIn("خوبی؟", srt)
+
+    def test_format_srt_fallback_without_words(self) -> None:
+        srt = format_srt({"text": "تست ساده"})
+        self.assertTrue(srt.startswith("1\n00:00:00,000 --> "))
+        self.assertIn("تست ساده", srt)
 
 
 if __name__ == "__main__":

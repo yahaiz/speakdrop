@@ -128,6 +128,30 @@ onmessage = async ev => {
     } else if (m.type === "stop") {
       finishSession();
       postMessage({ type: "stopped" });
+    } else if (m.type === "file") {
+      if (S) { x.tinyasr_session_free(S); S = 0; }
+      const totalSec = m.x.length / 16000;
+      const f = create((l, err, n) => x.tinyasr_file_new(models[m.file], l, BEAM, err, n), m.lang);
+      const allWords = [];
+      const drain = () => {
+        for (let r; (r = x.tinyasr_file_next(f));) {
+          const ws = JSON.parse(str(r));
+          allWords.push(...ws);
+          postMessage({
+            type: "file_progress",
+            done: totalSec > 0 ? Math.min(1, x.tinyasr_file_position(f) / totalSec) : 1,
+          });
+        }
+      };
+      for (let off = 0; off < m.x.length; off += 80000) {
+        const ch = m.x.subarray(off, Math.min(off + 80000, m.x.length));
+        withPcm(ch, p => x.tinyasr_file_push(f, p, ch.length));
+        drain();
+      }
+      x.tinyasr_file_finish(f);
+      drain();
+      x.tinyasr_file_free(f);
+      postMessage({ type: "file_done", words: allWords });
     }
   } catch (err) {
     postMessage({ type: "error", text: String(err && err.stack || err) });
@@ -234,9 +258,11 @@ async function initEngine() {
     } else if (m.type === "events") {
       for (const e of m.ev) {
         if (e.type === "commit") {
+          const chunk = joinWords(e.words || []).trim();
           frozen.push(...e.words);
           openW = [];
           tail = [];
+          if (chunk) emit("committed", { text: chunk });
         } else if (e.type === "replace") {
           frozen = [...e.words];
           openW = [];
@@ -247,6 +273,11 @@ async function initEngine() {
         }
       }
       emit("transcript", { text: currentText(), is_final: false });
+    } else if (m.type === "file_progress") {
+      emit("file_progress", { done: m.done });
+    } else if (m.type === "file_done") {
+      const words = m.words || [];
+      emit("file_done", { text: joinWords(words).trim(), words });
     } else if (m.type === "stopped") {
       emit("transcript", { text: currentText(), is_final: true });
     } else if (m.type === "error") {
@@ -288,6 +319,24 @@ window.TinyASREngine = {
   },
   stopSession() {
     worker.postMessage({ type: "stop" });
+  },
+  _fileChunks: [],
+  beginFile() {
+    this._fileChunks = [];
+  },
+  appendFileChunkBase64(b64) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    this._fileChunks.push(new Float32Array(bytes.buffer));
+  },
+  runFile(file, lang) {
+    const total = this._fileChunks.reduce((a, c) => a + c.length, 0);
+    const x = new Float32Array(total);
+    let off = 0;
+    for (const c of this._fileChunks) { x.set(c, off); off += c.length; }
+    this._fileChunks = [];
+    worker.postMessage({ type: "file", file, x, lang }, [x.buffer]);
   },
 };
 

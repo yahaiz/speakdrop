@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import sys
+import threading
 from pathlib import Path
 
 # Allow running directly via `python app/main.py` from any cwd.
 if __package__ is None or __package__ == "":
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from PySide6.QtCore import QLockFile, QObject, QTimer
+from PySide6.QtCore import QLockFile, QObject, QTimer, Signal
 from PySide6.QtWidgets import QApplication
 
 from app import APP_NAME
@@ -26,7 +27,9 @@ from app.config import (
     model_exists,
     save_settings,
 )
+from app.downloader import ModelDownloader
 from app.engine.wasm_engine import TinyASRWasmEngine
+from app.file_transcribe import decode_media_to_pcm16k
 from app.hotkeys import GlobalHotkeyManager, format_hotkey_display
 from app.i18n import is_rtl, tr
 from app.injector import inject_text
@@ -39,6 +42,9 @@ from app.ui.web_dashboard import WebDashboardWindow
 class DictationController(QObject):
     """Coordinates hotkeys, microphone, embedded WASM engine, pill HUD, and tray."""
 
+    _file_decoded = Signal(object)  # numpy pcm16k
+    _file_decode_failed = Signal(str, str)  # name, err
+
     def __init__(self, app: QApplication) -> None:
         super().__init__(app)
         self._app = app
@@ -46,12 +52,15 @@ class DictationController(QObject):
         self._state: str = "loading"  # loading, ready, listening, refining
         self._latest_text: str = ""
         self._cancelled: bool = False
+        self._streamed_text: str = ""
+        self._active_file_name: str = ""
         self._dashboard: WebDashboardWindow | None = None
 
         self._server = LocalAssetServer(ROOT_DIR)
         self._server.start()
 
         self._engine = TinyASRWasmEngine(self._server.engine_url, self)
+        self._downloader = ModelDownloader(parent=self)
         self._mic = MicRecorder(self)
         self._hotkeys = GlobalHotkeyManager(self)
         self._pill = FloatingPill()
@@ -77,9 +86,25 @@ class DictationController(QObject):
         self._engine.ready.connect(self._on_engine_ready)
         self._engine.model_loading.connect(self._on_model_loading)
         self._engine.model_loaded.connect(self._on_model_loaded)
+        self._engine.committed_text.connect(self._on_committed_text)
         self._engine.partial_text.connect(self._on_partial_text)
         self._engine.final_text.connect(self._on_final_text)
+        self._engine.file_progress.connect(self._on_file_progress)
+        self._engine.file_done.connect(self._on_file_done)
         self._engine.error.connect(self._on_engine_error)
+
+        self._downloader.progress.connect(self._on_dl_progress)
+        self._downloader.finished.connect(self._on_dl_finished)
+        self._downloader.failed.connect(self._on_dl_failed)
+        self._file_decoded.connect(
+            lambda pcm: self._engine.transcribe_pcm_file(
+                self._settings.model_file, self._settings.lang, pcm
+            )
+        )
+        self._file_decode_failed.connect(
+            lambda name, err: self._dashboard is not None
+            and self._dashboard.push_file_progress(0.0, status="error", name=name, err=err)
+        )
 
         self._mic.chunk_ready.connect(self._engine.push_audio)
         self._mic.level_changed.connect(self._pill.set_level)
@@ -149,6 +174,7 @@ class DictationController(QObject):
         lang = self._settings.ui_lang
         self._cancelled = False
         self._latest_text = ""
+        self._streamed_text = ""
 
         if not self._engine.is_ready or not self._engine.is_model_loaded(self._settings.model_file):
             self._pill.show_state("loading", tr(lang, "pill_loading"))
@@ -209,6 +235,20 @@ class DictationController(QObject):
             "cancelled", tr(self._settings.ui_lang, "pill_cancelled"), auto_hide_ms=700
         )
 
+    def _on_committed_text(self, chunk: str) -> None:
+        if self._state != "listening" or self._settings.insert_mode != "streaming":
+            return
+        polished = apply_text_polish(chunk.strip(), self._settings)
+        if not polished:
+            return
+        prefix = " " if self._streamed_text else ""
+        inject_text(
+            prefix + polished,
+            auto_paste=self._settings.auto_paste,
+            restore_clipboard=self._settings.restore_clipboard,
+        )
+        self._streamed_text = (self._streamed_text + prefix + polished).strip()
+
     def _on_partial_text(self, text: str) -> None:
         if self._state in ("listening", "refining"):
             self._latest_text = text
@@ -238,11 +278,28 @@ class DictationController(QObject):
             self._pill.show_state("cancelled", tr(lang, "pill_empty"), auto_hide_ms=900)
             return
 
-        result = inject_text(
-            final,
-            auto_paste=self._settings.auto_paste,
-            restore_clipboard=self._settings.restore_clipboard,
-        )
+        if self._settings.insert_mode == "streaming" and self._streamed_text:
+            # Avoid duplicating words already typed live during speech.
+            if final.startswith(self._streamed_text):
+                tail = final[len(self._streamed_text) :].strip()
+                result = (
+                    inject_text(
+                        " " + tail,
+                        auto_paste=self._settings.auto_paste,
+                        restore_clipboard=self._settings.restore_clipboard,
+                    )
+                    if tail
+                    else "inserted"
+                )
+            else:
+                result = "inserted"
+            self._streamed_text = ""
+        else:
+            result = inject_text(
+                final,
+                auto_paste=self._settings.auto_paste,
+                restore_clipboard=self._settings.restore_clipboard,
+            )
         append_history(final, self._settings.model_file, self._settings.lang)
         play_cue(
             "done",
@@ -291,11 +348,69 @@ class DictationController(QObject):
             self._dashboard.preview_pill_requested.connect(self.preview_pill)
             self._dashboard.preview_sound_requested.connect(self._on_preview_sound)
             self._dashboard.start_dictation_requested.connect(self._on_tray_toggle)
+            self._dashboard.download_model_requested.connect(self._on_download_model)
+            self._dashboard.transcribe_file_requested.connect(self._on_transcribe_file)
         if page is not None:
             self._dashboard.switch_tab(page)
         self._dashboard.show()
         self._dashboard.raise_()
         self._dashboard.activateWindow()
+
+    def _on_download_model(self, model_file: str) -> None:
+        self._downloader.download(model_file)
+
+    def _on_dl_progress(self, model_file: str, done: int, total: int) -> None:
+        if self._dashboard is not None:
+            self._dashboard.push_download_progress(model_file, done, total, status="downloading")
+
+    def _on_dl_finished(self, model_file: str) -> None:
+        if self._dashboard is not None:
+            self._dashboard.push_download_progress(model_file, 1, 1, status="done")
+            self._dashboard.push_state()
+        if self._engine.is_ready:
+            self._engine.load_model(model_file)
+
+    def _on_dl_failed(self, model_file: str, err: str) -> None:
+        if self._dashboard is not None:
+            self._dashboard.push_download_progress(model_file, 0, 0, status="error", err=err)
+
+    def _on_transcribe_file(self, path: str) -> None:
+        name = Path(path).name
+        if not self._engine.is_ready or not self._engine.is_model_loaded(self._settings.model_file):
+            if self._dashboard is not None:
+                self._dashboard.push_file_progress(0.0, status="error", name=name, err="Model not ready yet.")
+            return
+        self._active_file_name = name
+        if self._dashboard is not None:
+            self._dashboard.push_file_progress(0.02, status="decoding", name=name)
+
+        def _decode_and_run() -> None:
+            try:
+                pcm = decode_media_to_pcm16k(path)
+                self._file_decoded.emit(pcm)
+            except Exception as exc:
+                self._file_decode_failed.emit(name, str(exc))
+
+        threading.Thread(target=_decode_and_run, daemon=True).start()
+
+    def _on_file_progress(self, pct: float) -> None:
+        if self._dashboard is not None:
+            self._dashboard.push_file_progress(pct, status="running", name=self._active_file_name)
+
+    def _on_file_done(self, text: str, words: list) -> None:
+        polished = apply_text_polish(text.strip(), self._settings)
+        if polished:
+            append_history(
+                polished,
+                self._settings.model_file,
+                self._settings.lang,
+                words=words,
+                source=self._active_file_name or None,
+            )
+        if self._dashboard is not None:
+            self._dashboard.push_file_progress(1.0, status="done", name=self._active_file_name)
+            self._dashboard.refresh_history()
+        self._active_file_name = ""
 
     def _on_preview_sound(self, kind: str) -> None:
         play_cue(

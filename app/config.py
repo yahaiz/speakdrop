@@ -64,6 +64,7 @@ def find_model(model_file: str) -> dict[str, Any]:
 class Settings:
     hotkey: str = "ctrl+space"
     recording_mode: str = "hold"  # "hold" (Hold-to-Talk) or "toggle"
+    insert_mode: str = "batch"  # "batch" (insert once on release) or "streaming" (committed chunks live)
     model_file: str = "en-fa.tzf"
     lang: str = "fa"
     ui_lang: str = "fa"  # "en", "fa", "ru", "de", "ar"
@@ -121,31 +122,116 @@ def load_history() -> list[dict[str, Any]]:
         return []
 
 
-def append_history(text: str, model_file: str, lang: str) -> list[dict[str, Any]]:
+def _save_history(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    ensure_data_dir()
+    trimmed = items[:MAX_HISTORY]
+    tmp = HISTORY_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(trimmed, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, HISTORY_FILE)
+    return trimmed
+
+
+def append_history(
+    text: str,
+    model_file: str,
+    lang: str,
+    words: list[dict[str, Any]] | None = None,
+    source: str | None = None,
+) -> list[dict[str, Any]]:
     cleaned = text.strip()
     if not cleaned:
         return load_history()
     items = load_history()
-    items.insert(
-        0,
-        {
-            "text": cleaned,
-            "model": model_file,
-            "lang": lang,
-            "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
-        },
-    )
-    items = items[:MAX_HISTORY]
-    ensure_data_dir()
-    tmp = HISTORY_FILE.with_suffix(".tmp")
-    tmp.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(tmp, HISTORY_FILE)
+    entry: dict[str, Any] = {
+        "text": cleaned,
+        "model": model_file,
+        "lang": lang,
+        "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+    }
+    if source:
+        entry["source"] = source
+    if words:
+        entry["words"] = words
+    items.insert(0, entry)
+    return _save_history(items)
+
+
+def delete_history_item(index: int) -> list[dict[str, Any]]:
+    items = load_history()
+    if 0 <= index < len(items):
+        items.pop(index)
+        return _save_history(items)
     return items
 
 
 def clear_history() -> None:
     ensure_data_dir()
     HISTORY_FILE.write_text("[]", encoding="utf-8")
+
+
+def _srt_time(seconds: float) -> str:
+    ms = max(0, int(round(seconds * 1000.0)))
+    h, rem = divmod(ms, 3_600_000)
+    m, rem = divmod(rem, 60_000)
+    s, ms = divmod(rem, 1000)
+    return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
+
+
+def format_txt(items: list[dict[str, Any]]) -> str:
+    blocks: list[str] = []
+    for it in items:
+        txt = str(it.get("text", "")).strip()
+        if not txt:
+            continue
+        blocks.append(txt)
+    return "\n\n".join(blocks) + ("\n" if blocks else "")
+
+
+def format_srt(entry: dict[str, Any], max_chars: int = 46, max_dur: float = 5.0) -> str:
+    """Format a history entry into valid UTF-8 SRT subtitles using word timestamps when available."""
+    words = entry.get("words") or []
+    text = str(entry.get("text", "")).strip()
+    if not words:
+        if not text:
+            return ""
+        dur = max(2.0, min(12.0, len(text.split()) * 0.45))
+        return f"1\n{_srt_time(0.0)} --> {_srt_time(dur)}\n{text}\n"
+
+    cues: list[tuple[float, float, str]] = []
+    cur_words: list[str] = []
+    cur_start: float | None = None
+    cur_end: float = 0.0
+
+    for w in words:
+        wt = str(w.get("text", ""))
+        if not wt or wt in ("\n", "\n\n"):
+            if cur_words and cur_start is not None:
+                cues.append((cur_start, max(cur_end, cur_start + 0.4), " ".join(cur_words).strip()))
+                cur_words, cur_start = [], None
+            continue
+        ws = float(w.get("start", cur_end))
+        we = float(w.get("end", ws + 0.25))
+        if cur_start is None:
+            cur_start = ws
+        join_prev = bool(w.get("join")) and bool(cur_words)
+        if join_prev:
+            cur_words[-1] += wt
+        else:
+            cur_words.append(wt)
+        cur_end = max(we, ws + 0.1)
+
+        joined = " ".join(cur_words)
+        if len(joined) >= max_chars or (cur_end - cur_start) >= max_dur or wt.endswith((".", "!", "?", "؟")):
+            cues.append((cur_start, max(cur_end, cur_start + 0.4), joined.strip()))
+            cur_words, cur_start = [], None
+
+    if cur_words and cur_start is not None:
+        cues.append((cur_start, max(cur_end, cur_start + 0.4), " ".join(cur_words).strip()))
+
+    lines: list[str] = []
+    for idx, (st, en, txt) in enumerate(cues, start=1):
+        lines.append(f"{idx}\n{_srt_time(st)} --> {_srt_time(en)}\n{txt}")
+    return "\n\n".join(lines) + ("\n" if lines else "")
 
 
 def apply_text_polish(text: str, settings: Settings) -> str:

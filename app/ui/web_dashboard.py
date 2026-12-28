@@ -9,16 +9,22 @@ import sys
 import winreg
 from dataclasses import asdict
 
+from pathlib import Path
+
 from PySide6.QtCore import QObject, QUrl, Signal, Slot
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
+from PySide6.QtWidgets import QFileDialog
 
 from app.audio import list_input_devices
 from app.config import (
     AVAILABLE_MODELS,
     Settings,
     clear_history,
+    delete_history_item,
     find_model,
+    format_srt,
+    format_txt,
     load_history,
     model_exists,
 )
@@ -61,10 +67,37 @@ class _DashboardBridge(QObject):
     preview_sound_requested = Signal(str)
     start_requested = Signal()
     history_cleared = Signal()
+    download_model_requested = Signal(str)
+    delete_history_requested = Signal(int)
+    export_history_requested = Signal(str, int)  # fmt ("txt"|"srt"), index (-1 = all)
+    transcribe_file_requested = Signal(str)
+    pick_file_requested = Signal()
 
     @Slot()
     def requestState(self) -> None:  # noqa: N802
         self.state_requested.emit()
+
+    @Slot(str)
+    def downloadModel(self, model_file: str) -> None:  # noqa: N802
+        if model_file:
+            self.download_model_requested.emit(model_file)
+
+    @Slot(int)
+    def deleteHistoryItem(self, index: int) -> None:  # noqa: N802
+        self.delete_history_requested.emit(index)
+
+    @Slot(str, int)
+    def exportHistory(self, fmt: str, index: int) -> None:  # noqa: N802
+        self.export_history_requested.emit(fmt, index)
+
+    @Slot()
+    def pickMediaFile(self) -> None:  # noqa: N802
+        self.pick_file_requested.emit()
+
+    @Slot(str)
+    def transcribeFilePath(self, path: str) -> None:  # noqa: N802
+        if path:
+            self.transcribe_file_requested.emit(path)
 
     @Slot(str)
     def updateSettings(self, raw_json: str) -> None:  # noqa: N802
@@ -105,11 +138,14 @@ class WebDashboardWindow(QWebEngineView):
     preview_pill_requested = Signal()
     preview_sound_requested = Signal(str)
     start_dictation_requested = Signal()
+    download_model_requested = Signal(str)
+    transcribe_file_requested = Signal(str)
 
     def __init__(self, dashboard_url: str, settings: Settings, engine_state: str = "ready", parent=None) -> None:  # noqa: ANN001
         super().__init__(parent)
         self._settings = copy.deepcopy(settings)
         self._engine_state = engine_state
+        self.setAcceptDrops(True)
         self.setWindowTitle("TinyASR Desktop")
         self.setWindowIcon(build_tray_icon("ready"))
         self.setMinimumSize(860, 580)
@@ -123,11 +159,77 @@ class WebDashboardWindow(QWebEngineView):
         self._bridge.preview_sound_requested.connect(self.preview_sound_requested.emit)
         self._bridge.start_requested.connect(self.start_dictation_requested.emit)
         self._bridge.history_cleared.connect(self.push_state)
+        self._bridge.download_model_requested.connect(self.download_model_requested.emit)
+        self._bridge.delete_history_requested.connect(self._on_delete_history)
+        self._bridge.export_history_requested.connect(self._on_export_history)
+        self._bridge.pick_file_requested.connect(self._on_pick_file)
+        self._bridge.transcribe_file_requested.connect(self.transcribe_file_requested.emit)
         self._channel.registerObject("dashboard", self._bridge)
         self.page().setWebChannel(self._channel)
 
         self._sync_native_titlebar_theme()
         self.load(QUrl(dashboard_url))
+
+    def dragEnterEvent(self, event) -> None:  # noqa: ANN001
+        if event.mimeData().hasUrls():
+            event.acceptProposedAction()
+            return
+        super().dragEnterEvent(event)
+
+    def dropEvent(self, event) -> None:  # noqa: ANN001
+        urls = event.mimeData().urls()
+        if urls:
+            local = urls[0].toLocalFile()
+            if local:
+                self.transcribe_file_requested.emit(local)
+                event.acceptProposedAction()
+                return
+        super().dropEvent(event)
+
+    def _on_pick_file(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Select audio or video file",
+            "",
+            "Media files (*.mp3 *.wav *.m4a *.ogg *.flac *.aac *.opus *.mp4 *.webm *.mkv *.mov);;All files (*.*)",
+        )
+        if path:
+            self.transcribe_file_requested.emit(path)
+
+    def _on_delete_history(self, index: int) -> None:
+        delete_history_item(index)
+        self.push_state()
+
+    def _on_export_history(self, fmt: str, index: int) -> None:
+        items = load_history()
+        if not items:
+            return
+        if fmt == "srt":
+            entry = items[index] if 0 <= index < len(items) else items[0]
+            content = format_srt(entry)
+            default_name = "transcript.srt"
+            filt = "SubRip Subtitle (*.srt)"
+        else:
+            subset = [items[index]] if 0 <= index < len(items) else items
+            content = format_txt(subset)
+            default_name = "transcript.txt"
+            filt = "Text file (*.txt)"
+
+        save_path, _ = QFileDialog.getSaveFileName(self, "Export transcript", default_name, filt)
+        if save_path:
+            Path(save_path).write_text(content, encoding="utf-8")
+            self.push_toast("Exported")
+
+    def push_download_progress(self, model_file: str, done: int, total: int, status: str = "downloading", err: str = "") -> None:
+        payload = json.dumps({"model": model_file, "done": done, "total": total, "status": status, "error": err}, ensure_ascii=False)
+        self.page().runJavaScript(f"window.__onDownloadProgress && window.__onDownloadProgress({json.dumps(payload)});")
+
+    def push_file_progress(self, pct: float, status: str = "running", name: str = "", err: str = "") -> None:
+        payload = json.dumps({"pct": pct, "status": status, "name": name, "error": err}, ensure_ascii=False)
+        self.page().runJavaScript(f"window.__onFileProgress && window.__onFileProgress({json.dumps(payload)});")
+
+    def push_toast(self, message: str) -> None:
+        self.page().runJavaScript(f"window.__toast && window.__toast({json.dumps(message)});")
 
     def _sync_native_titlebar_theme(self) -> None:
         """Match Windows 11 native titlebar light/dark mode to the dashboard theme."""

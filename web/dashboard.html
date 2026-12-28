@@ -667,6 +667,67 @@
   }
   .test-output .muted { color: var(--muted); font-size: 12.5px; }
 
+  /* Drag & Drop Media Zone + Progress Bars */
+  .drop-zone {
+    border: 1.5px dashed var(--border-soft);
+    background: var(--group);
+    border-radius: 14px;
+    padding: 18px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    cursor: pointer;
+    box-shadow: var(--group-shadow);
+    transition: border-color 0.2s var(--ease), background 0.2s var(--ease);
+  }
+  .drop-zone:hover, .drop-zone.drag-over {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .drop-zone .dz-left { display: flex; align-items: center; gap: 12px; }
+  .drop-zone svg { width: 20px; height: 20px; color: var(--accent); flex-shrink: 0; }
+  .progress-wrap {
+    margin-top: 10px;
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .progress-wrap.active { display: flex; }
+  .progress-track {
+    height: 6px;
+    border-radius: 99px;
+    background: var(--kbd-bg);
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 99px;
+    background: var(--accent);
+    transition: width 0.2s ease;
+  }
+  .progress-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .row-icons { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+  .mini-tag {
+    border: 1px solid var(--border-soft);
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 3px 7px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+  .mini-tag:hover { border-color: var(--accent); color: var(--accent); }
+
   .toast {
     position: fixed;
     bottom: 20px;
@@ -747,6 +808,22 @@
           </div>
         </div>
 
+        <div class="group-label" data-i18n="file_drop_lbl"></div>
+        <div class="drop-zone" id="drop-zone">
+          <div class="dz-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <div class="row-meta">
+              <span class="row-title" data-i18n="file_drop_title"></span>
+              <span class="row-sub" data-i18n="file_drop_sub"></span>
+            </div>
+          </div>
+          <button class="soft-btn" type="button" data-i18n="file_pick_btn"></button>
+        </div>
+        <div class="progress-wrap" id="file-progress-wrap">
+          <div class="progress-meta"><span id="file-progress-name"></span><span id="file-progress-pct">0%</span></div>
+          <div class="progress-track"><div class="progress-fill" id="file-progress-fill"></div></div>
+        </div>
+
         <div class="group-label" data-i18n="recent_items"></div>
         <div class="group" id="ov-recent"></div>
       </section>
@@ -822,6 +899,16 @@
               <button data-val="toggle" data-i18n="mode_toggle"></button>
             </div>
           </div>
+          <div class="g-row">
+            <div class="row-meta">
+              <span class="row-title" data-i18n="lbl_insert_mode"></span>
+              <span class="row-sub" data-i18n="insert_mode_sub"></span>
+            </div>
+            <div class="seg" id="seg-insert-mode">
+              <button data-val="batch" data-i18n="insert_batch"></button>
+              <button data-val="streaming" data-i18n="insert_streaming"></button>
+            </div>
+          </div>
         </div>
 
         <div class="group-label" data-i18n="lbl_model"></div>
@@ -871,7 +958,10 @@
         <input class="search-input" id="history-search" />
         <div style="height:14px"></div>
         <div class="group" id="history-list"></div>
-        <div style="margin-top:10px;display:flex;justify-content:flex-end">
+        <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <div style="display:flex;gap:8px">
+            <button class="soft-btn" id="btn-export-txt" data-i18n="export_all_txt"></button>
+          </div>
           <button class="danger-btn" id="btn-clear-history" data-i18n="history_clear"></button>
         </div>
       </section>
@@ -971,6 +1061,18 @@ const I18N = {
     pos_top_left: "بالا چپ", pos_top_center: "بالا وسط", pos_top_right: "بالا راست",
     pos_bottom_left: "پایین چپ", pos_bottom_center: "پایین وسط", pos_bottom_right: "پایین راست",
     pos_custom: "موقعیت سفارشی", pos_reset: "بازنشانی",
+    file_drop_lbl: "تبدیل فایل صوتی و ویدیویی",
+    file_drop_title: "فایل را اینجا رها کنید یا انتخاب کنید",
+    file_drop_sub: "پشتیبانی از MP3, WAV, M4A, OGG, MP4, WebM",
+    file_pick_btn: "انتخاب فایل",
+    file_decoding: "در حال استخراج صدا...",
+    file_done_toast: "تبدیل فایل کامل شد",
+    lbl_insert_mode: "روش درج متن",
+    insert_mode_sub: "تایپ زنده فقط کلمات تثبیت‌شده را درج می‌کند",
+    insert_batch: "درج یکجا", insert_streaming: "تایپ زنده",
+    btn_download: "دانلود", dl_done_toast: "مدل دانلود شد",
+    export_all_txt: "خروجی TXT همه",
+    exported_toast: "خروجی ذخیره شد",
   },
   en: {
     dir: "ltr",
@@ -1016,6 +1118,18 @@ const I18N = {
     pos_top_left: "Top left", pos_top_center: "Top center", pos_top_right: "Top right",
     pos_bottom_left: "Bottom left", pos_bottom_center: "Bottom center", pos_bottom_right: "Bottom right",
     pos_custom: "Custom position", pos_reset: "Reset",
+    file_drop_lbl: "Transcribe media file",
+    file_drop_title: "Drop an audio or video file here",
+    file_drop_sub: "Supports MP3, WAV, M4A, OGG, MP4, WebM",
+    file_pick_btn: "Browse",
+    file_decoding: "Decoding audio...",
+    file_done_toast: "File transcribed",
+    lbl_insert_mode: "Text insertion",
+    insert_mode_sub: "Streaming inserts committed phrases live",
+    insert_batch: "Single batch", insert_streaming: "Live streaming",
+    btn_download: "Download", dl_done_toast: "Model downloaded",
+    export_all_txt: "Export all TXT",
+    exported_toast: "Exported",
   },
   ar: {
     dir: "rtl",
@@ -1056,6 +1170,18 @@ const I18N = {
     pos_top_left: "أعلى اليسار", pos_top_center: "أعلى الوسط", pos_top_right: "أعلى اليمين",
     pos_bottom_left: "أسفل اليسار", pos_bottom_center: "أسفل الوسط", pos_bottom_right: "أسفل اليمين",
     pos_custom: "موضع مخصص", pos_reset: "إعادة ضبط",
+    file_drop_lbl: "تحويل ملف صوتي أو فيديو",
+    file_drop_title: "أسقط الملف هنا أو اختره",
+    file_drop_sub: "يدعم MP3, WAV, M4A, OGG, MP4, WebM",
+    file_pick_btn: "اختيار ملف",
+    file_decoding: "جاري استخراج الصوت...",
+    file_done_toast: "اكتمل تحويل الملف",
+    lbl_insert_mode: "طريقة الإدراج",
+    insert_mode_sub: "البث المباشر يدرج الكلمات المؤكدة فوراً",
+    insert_batch: "دفعة واحدة", insert_streaming: "كتابة مباشرة",
+    btn_download: "تنزيل", dl_done_toast: "تم تنزيل النموذج",
+    export_all_txt: "تصدير TXT للكل",
+    exported_toast: "تم التصدير",
   },
   ru: {
     dir: "ltr",
@@ -1096,6 +1222,18 @@ const I18N = {
     pos_top_left: "Вверху слева", pos_top_center: "Вверху по центру", pos_top_right: "Вверху справа",
     pos_bottom_left: "Внизу слева", pos_bottom_center: "Внизу по центру", pos_bottom_right: "Внизу справа",
     pos_custom: "Пользовательская", pos_reset: "Сбросить",
+    file_drop_lbl: "Расшифровка файла",
+    file_drop_title: "Перетащите аудио или видео сюда",
+    file_drop_sub: "MP3, WAV, M4A, OGG, MP4, WebM",
+    file_pick_btn: "Выбрать",
+    file_decoding: "Декодирование аудио...",
+    file_done_toast: "Файл расшифрован",
+    lbl_insert_mode: "Вставка текста",
+    insert_mode_sub: "Потоковый режим вводит готовые фразы на лету",
+    insert_batch: "Сразу всё", insert_streaming: "Потоково",
+    btn_download: "Скачать", dl_done_toast: "Модель скачана",
+    export_all_txt: "Экспорт TXT",
+    exported_toast: "Экспортировано",
   },
   de: {
     dir: "ltr",
@@ -1136,6 +1274,18 @@ const I18N = {
     pos_top_left: "Oben links", pos_top_center: "Oben mittig", pos_top_right: "Oben rechts",
     pos_bottom_left: "Unten links", pos_bottom_center: "Unten mittig", pos_bottom_right: "Unten rechts",
     pos_custom: "Benutzerdefiniert", pos_reset: "Zurücksetzen",
+    file_drop_lbl: "Mediendatei transkribieren",
+    file_drop_title: "Audio- oder Videodatei hier ablegen",
+    file_drop_sub: "Unterstützt MP3, WAV, M4A, OGG, MP4, WebM",
+    file_pick_btn: "Auswählen",
+    file_decoding: "Audio wird dekodiert...",
+    file_done_toast: "Datei transkribiert",
+    lbl_insert_mode: "Texteinfügung",
+    insert_mode_sub: "Live-Streaming fügt bestätigte Wörter direkt ein",
+    insert_batch: "Gesamt", insert_streaming: "Live",
+    btn_download: "Laden", dl_done_toast: "Modell heruntergeladen",
+    export_all_txt: "Alle als TXT",
+    exported_toast: "Exportiert",
   },
 };
 
@@ -1151,7 +1301,7 @@ const STYLES = [
 let bridge = null;
 let state = {
   settings: {
-    hotkey: "ctrl+space", recording_mode: "hold", model_file: "en-fa.tzf",
+    hotkey: "ctrl+space", recording_mode: "hold", insert_mode: "batch", model_file: "en-fa.tzf",
     lang: "fa", ui_lang: "fa", theme: "light", pill_style: "obsidian",
     pill_position: "bottom-center", mic_device: null, auto_paste: true,
     sound_cues: false, sound_pack: "wood", sound_volume: 45, start_with_windows: false, polish_enabled: false, polish_rules: []
@@ -1207,20 +1357,29 @@ function moveFlyingPill() {
   }
 }
 
-function renderRows(container, items) {
+function renderRows(container, items, withActions = false) {
   if (!items.length) {
     container.innerHTML = `<div class="g-row"><span class="row-sub">${t("history_empty")}</span></div>`;
     return;
   }
-  container.innerHTML = items.map(it => `
-    <div class="g-row">
+  container.innerHTML = items.map(it => {
+    const idx = it._idx ?? -1;
+    const srcTag = it.source ? ` · ${esc(it.source)}` : "";
+    const extra = withActions && idx >= 0
+      ? `<button class="mini-tag" title="Export SRT" onclick="bridge?.exportHistory('srt', ${idx})">SRT</button>
+         <button class="icon-btn trash-btn" title="Delete" onclick="bridge?.deleteHistoryItem(${idx})">${TRASH_ICON}</button>`
+      : "";
+    return `<div class="g-row">
       <div class="row-meta">
         <span class="row-title">${esc(it.text)}</span>
-        <span class="row-sub">${it.timestamp || ""} · ${String(it.model||"").replace(".tzf","")}</span>
+        <span class="row-sub">${it.timestamp || ""} · ${String(it.model||"").replace(".tzf","")}${srcTag}</span>
       </div>
-      <button class="icon-btn" title="Copy" onclick='doCopy(${JSON.stringify(it.text)})'>${COPY_ICON}</button>
-    </div>
-  `).join("");
+      <div class="row-icons">
+        <button class="icon-btn" title="Copy" onclick='doCopy(${JSON.stringify(it.text)})'>${COPY_ICON}</button>
+        ${extra}
+      </div>
+    </div>`;
+  }).join("");
 }
 
 function renderAll() {
@@ -1257,18 +1416,44 @@ function renderAll() {
   document.querySelectorAll("#seg-theme button").forEach(b => b.classList.toggle("active", b.dataset.val === s.theme));
   document.querySelectorAll("#seg-lang button").forEach(b => b.classList.toggle("active", b.dataset.val === s.ui_lang));
   document.querySelectorAll("#seg-mode button").forEach(b => b.classList.toggle("active", b.dataset.val === s.recording_mode));
+  document.querySelectorAll("#seg-insert-mode button").forEach(b => b.classList.toggle("active", b.dataset.val === (s.insert_mode || "batch")));
 
   document.getElementById("hk-chips").innerHTML = keycaps(s.hotkey);
 
   document.getElementById("model-list").innerHTML = state.models.map(m => {
     const active = s.model_file === m.file;
-    return `<div class="g-row clickable" ${m.exists ? `data-model="${m.file}"` : `style="opacity:.45"`}>
+    const dl = dlProgress[m.file];
+    let rightHtml = "";
+    if (!m.exists) {
+      if (dl && dl.status === "downloading") {
+        const pct = dl.total > 0 ? Math.min(100, Math.round((dl.done / dl.total) * 100)) : 0;
+        const mb = (dl.done / 1e6).toFixed(1);
+        rightHtml = `<div style="min-width:120px;display:flex;flex-direction:column;gap:4px">
+          <div class="progress-meta"><span>${mb} MB</span><span>${pct}%</span></div>
+          <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+        </div>`;
+      } else {
+        rightHtml = `<button class="soft-btn" data-dl="${m.file}">${t("btn_download")}</button>`;
+      }
+    } else if (active) {
+      rightHtml = `<span class="check-mark">${CHECK_ICON}</span>`;
+    }
+    return `<div class="g-row ${m.exists ? "clickable" : ""}" ${m.exists ? `data-model="${m.file}"` : ""}>
       <div class="row-meta"><span class="row-title">${esc(m.label)}</span><span class="row-sub">${m.size_mb} MB</span></div>
-      ${active ? `<span class="check-mark">${CHECK_ICON}</span>` : ""}
+      ${rightHtml}
     </div>`;
   }).join("");
   document.querySelectorAll("#model-list .g-row[data-model]").forEach(el => {
     el.onclick = () => { sendPatch({ model_file: el.dataset.model }); renderAll(); };
+  });
+  document.querySelectorAll("#model-list button[data-dl]").forEach(btn => {
+    btn.onclick = ev => {
+      ev.stopPropagation();
+      const mf = btn.dataset.dl;
+      dlProgress[mf] = { done: 0, total: 1, status: "downloading" };
+      renderAll();
+      bridge?.downloadModel(mf);
+    };
   });
 
   document.getElementById("mic-list").innerHTML = state.mics.map(m => {
@@ -1408,11 +1593,59 @@ function deleteRule(i) {
   renderPolishPreview();
 }
 
+let dlProgress = {};
+
 function renderHistory() {
   const q = (document.getElementById("history-search").value || "").trim().toLowerCase();
-  const list = (state.history || []).filter(it => !q || String(it.text || "").toLowerCase().includes(q));
-  renderRows(document.getElementById("history-list"), list);
+  const list = (state.history || [])
+    .map((it, i) => ({ ...it, _idx: i }))
+    .filter(it => !q || String(it.text || "").toLowerCase().includes(q));
+  renderRows(document.getElementById("history-list"), list, true);
 }
+
+window.__onDownloadProgress = raw => {
+  try {
+    const d = JSON.parse(raw);
+    if (d.status === "done") {
+      delete dlProgress[d.model];
+      toast(t("dl_done_toast"));
+    } else if (d.status === "error") {
+      delete dlProgress[d.model];
+      toast(d.error || "Download failed");
+    } else {
+      dlProgress[d.model] = d;
+    }
+    renderAll();
+  } catch (e) { console.error(e); }
+};
+
+window.__onFileProgress = raw => {
+  try {
+    const d = JSON.parse(raw);
+    const wrap = document.getElementById("file-progress-wrap");
+    const nameEl = document.getElementById("file-progress-name");
+    const pctEl = document.getElementById("file-progress-pct");
+    const fill = document.getElementById("file-progress-fill");
+    if (d.status === "done") {
+      wrap.classList.remove("active");
+      fill.style.width = "0%";
+      toast(t("file_done_toast"));
+      return;
+    }
+    if (d.status === "error") {
+      wrap.classList.remove("active");
+      toast(d.error || "Transcription failed");
+      return;
+    }
+    wrap.classList.add("active");
+    nameEl.textContent = d.status === "decoding" ? t("file_decoding") : (d.name || "");
+    const pct = Math.max(0, Math.min(100, Math.round((d.pct || 0) * 100)));
+    pctEl.textContent = `${pct}%`;
+    fill.style.width = `${pct}%`;
+  } catch (e) { console.error(e); }
+};
+
+window.__toast = msg => toast(msg === "Exported" ? t("exported_toast") : msg);
 
 function doCopy(txt) { bridge?.copyText(txt); toast(t("copied")); }
 
@@ -1432,6 +1665,15 @@ document.querySelectorAll("#pos-grid .pos-tile").forEach(z => z.onclick = () => 
 document.querySelectorAll("#seg-theme button").forEach(b => b.onclick = () => { sendPatch({ theme: b.dataset.val }); renderAll(); });
 document.querySelectorAll("#seg-lang button").forEach(b => b.onclick = () => { sendPatch({ ui_lang: b.dataset.val }); renderAll(); });
 document.querySelectorAll("#seg-mode button").forEach(b => b.onclick = () => { sendPatch({ recording_mode: b.dataset.val }); renderAll(); });
+document.querySelectorAll("#seg-insert-mode button").forEach(b => b.onclick = () => { sendPatch({ insert_mode: b.dataset.val }); renderAll(); });
+
+// Drop zone & export
+const dz = document.getElementById("drop-zone");
+dz.onclick = () => bridge?.pickMediaFile();
+dz.addEventListener("dragover", ev => { ev.preventDefault(); dz.classList.add("drag-over"); });
+dz.addEventListener("dragleave", () => dz.classList.remove("drag-over"));
+dz.addEventListener("drop", ev => { ev.preventDefault(); dz.classList.remove("drag-over"); });
+document.getElementById("btn-export-txt").onclick = () => bridge?.exportHistory("txt", -1);
 
 document.getElementById("sw-paste").onclick = () => { sendPatch({ auto_paste: !state.settings.auto_paste }); renderAll(); };
 document.getElementById("sw-sound").onclick = () => { sendPatch({ sound_cues: !state.settings.sound_cues }); renderAll(); };
