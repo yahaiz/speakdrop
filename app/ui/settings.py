@@ -150,9 +150,10 @@ class SettingsDialog(QDialog):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         body = QWidget()
         bl = QVBoxLayout(body)
-        bl.setContentsMargins(0, 4, 4, 4)
+        bl.setContentsMargins(0, 4, 8, 4)
         bl.setSpacing(12)
 
         # Dictation card
@@ -170,12 +171,16 @@ class SettingsDialog(QDialog):
         f_dict.addRow(tr(lang, "lbl_hotkey"), hk_row)
 
         self.cmb_mode = QComboBox()
+        self.cmb_mode.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.cmb_mode.setMinimumContentsLength(18)
         self.cmb_mode.addItem(tr(lang, "mode_hold"), "hold")
         self.cmb_mode.addItem(tr(lang, "mode_toggle"), "toggle")
         self._select_data(self.cmb_mode, self._settings.recording_mode)
         f_dict.addRow(tr(lang, "lbl_mode"), self.cmb_mode)
 
         self.cmb_model = QComboBox()
+        self.cmb_model.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.cmb_model.setMinimumContentsLength(18)
         for m in AVAILABLE_MODELS:
             label = tr(lang, m["label_key"])
             if not model_exists(m["file"]):
@@ -191,6 +196,8 @@ class SettingsDialog(QDialog):
         f_dict.addRow(tr(lang, "lbl_rec_lang"), self.cmb_rec_lang)
 
         self.cmb_mic = QComboBox()
+        self.cmb_mic.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.cmb_mic.setMinimumContentsLength(18)
         self.cmb_mic.addItem(tr(lang, "mic_default"), None)
         for idx, name in list_input_devices():
             self.cmb_mic.addItem(name, idx)

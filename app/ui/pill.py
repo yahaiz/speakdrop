@@ -297,20 +297,20 @@ class FloatingPill(QWidget):
 
         # Top row geometry
         top_center_y = y0 + (27.0 if h > PILL_COMPACT_H else h / 2.0)
-        icon_x = x0 + (w - 48.0 if self._rtl else 22.0)
+        icon_x = x0 + (w - 46.0 if self._rtl else 22.0)
         self._draw_indicator(painter, icon_x, top_center_y)
 
         # Status text + hint
         if self._rtl:
-            text_rect = QRectF(x0 + 20, top_center_y - 14, w - 82, 28)
+            text_rect = QRectF(x0 + 22, top_center_y - 14, w - 88, 28)
             align = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
         else:
-            text_rect = QRectF(x0 + 62, top_center_y - 14, w - 82, 28)
+            text_rect = QRectF(x0 + 64, top_center_y - 14, w - 88, 28)
             align = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
 
         painter.setFont(ui_font(10, QFontWeight.DemiBold))
         painter.setPen(p.pill_text)
-        label = self._status_text
+        label = ("\u202b" + self._status_text + "\u202c") if self._rtl else self._status_text
         painter.drawText(text_rect, align, label)
 
         # Hint on the opposite edge (compact, subtle)
@@ -318,10 +318,10 @@ class FloatingPill(QWidget):
             painter.setFont(ui_font(8, QFontWeight.Normal))
             painter.setPen(p.pill_muted)
             if self._rtl:
-                h_rect = QRectF(x0 + 18, top_center_y - 12, w * 0.45, 24)
+                h_rect = QRectF(x0 + 20, top_center_y - 12, w * 0.44, 24)
                 h_align = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
             else:
-                h_rect = QRectF(x0 + w * 0.50, top_center_y - 12, w * 0.45 - 18, 24)
+                h_rect = QRectF(x0 + w * 0.50, top_center_y - 12, w * 0.44 - 16, 24)
                 h_align = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
             painter.drawText(h_rect, h_align, self._hint_text)
 
@@ -329,12 +329,14 @@ class FloatingPill(QWidget):
         if self._preview_text and h > PILL_COMPACT_H:
             painter.setFont(ui_font(10, QFontWeight.Normal))
             painter.setPen(p.pill_muted if self._state == "refining" else p.pill_text)
-            prev_rect = QRectF(x0 + 20, y0 + 48, w - 40, 32)
+            prev_rect = QRectF(x0 + 22, y0 + 49, w - 44, 30)
             preview = self._preview_text
             if len(preview) > 78:
                 preview = "..." + preview[-75:]
             # Auto-detect direction from first strong character
             has_rtl = any("\u0600" <= ch <= "\u06ff" for ch in preview)
+            if has_rtl:
+                preview = "\u202b" + preview + "\u202c"
             p_align = (
                 (Qt.AlignmentFlag.AlignRight if has_rtl else Qt.AlignmentFlag.AlignLeft)
                 | Qt.AlignmentFlag.AlignVCenter

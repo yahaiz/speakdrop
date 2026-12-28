@@ -119,6 +119,13 @@ QDialog, QWidget {{
     font-family: "Vazirmatn", "Segoe UI Variable", "Segoe UI", "Tahoma";
     font-size: 13px;
 }}
+QLabel {{
+    background: transparent;
+    border: none;
+}}
+QCheckBox {{
+    background: transparent;
+}}
 QLabel#title {{
     font-size: 17px;
     font-weight: 600;
