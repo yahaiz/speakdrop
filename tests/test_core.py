@@ -7,6 +7,8 @@ import unittest
 from app.config import Settings, apply_text_polish, find_model
 from app.hotkeys import format_hotkey_display
 from app.i18n import STRINGS, UI_LANGUAGES, is_rtl, tr
+from app.ui.pill import _Spring
+from app.ui.theme import PILL_STYLES, PILL_STYLE_ORDER
 
 
 class TestConfig(unittest.TestCase):
@@ -84,6 +86,25 @@ class TestI18nAndHotkeys(unittest.TestCase):
         self.assertEqual(tr("en", "pill_hold_hint"), "Release")
         self.assertEqual(tr("fa", "pill_hold_hint"), "رها کنید")
         self.assertEqual(format_hotkey_display("ctrl+space"), "Ctrl + Space")
+
+
+class TestMotionEngine(unittest.TestCase):
+    def test_all_styles_have_valid_motion_profile(self) -> None:
+        for sid in PILL_STYLE_ORDER:
+            style = PILL_STYLES[sid]
+            m = style.motion
+            self.assertGreater(m.stiffness, 0)
+            self.assertGreater(m.damping, 0)
+            self.assertGreater(m.breath_speed, 0)
+            self.assertIn(m.shimmer_mode, ("sweep", "pulse", "rim", "specular", "minimal"))
+
+    def test_spring_converges_at_60hz_and_120hz(self) -> None:
+        for dt, steps in ((1 / 60, 120), (1 / 120, 240)):
+            s = _Spring(0.0)
+            s.target = 100.0
+            for _ in range(steps):
+                s.step(dt, 220.0, 24.0)
+            self.assertAlmostEqual(s.value, 100.0, delta=0.8)
 
 
 if __name__ == "__main__":
