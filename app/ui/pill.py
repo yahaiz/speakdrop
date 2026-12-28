@@ -547,19 +547,23 @@ class FloatingPill(QWidget):
             painter.setPen(QPen(grad, 1.5))
             painter.drawRoundedRect(rect.adjusted(0.8, 0.8, -0.8, -0.8), radius, radius)
 
-        # Content row geometry
+        # Content row geometry (match clearance to the indicator actually drawn in this state)
         is_expanded = h > (PILL_COMPACT_H + 10)
         top_center_y = y0 + (26.0 if is_expanded else h / 2.0)
+        is_wide_wave = self._state in ("listening", "refining") and not (
+            self._state == "listening" and s.use_orb
+        )
         icon_x = x0 + (w - 44.0 if self._rtl else 20.0)
         self._draw_indicator(painter, icon_x, top_center_y, c)
 
         status_w = self._measure_status_width() + 10.0
-        gap_from_edge = 56.0 if s.use_orb else 74.0
         if self._rtl:
+            gap_from_edge = 74.0 if is_wide_wave else 56.0
             text_rect = QRectF(x0 + w - gap_from_edge - status_w, top_center_y - 14, status_w, 28)
             align = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
         else:
-            text_rect = QRectF(x0 + (gap_from_edge - 4.0), top_center_y - 14, status_w, 28)
+            gap_from_edge = 68.0 if is_wide_wave else 52.0
+            text_rect = QRectF(x0 + gap_from_edge, top_center_y - 14, status_w, 28)
             align = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
 
         painter.setFont(ui_font(10, QFont.Weight.DemiBold))
@@ -659,7 +663,9 @@ class FloatingPill(QWidget):
             gap = 2.4
             max_h = 20.0
             total_w = BAR_COUNT * bar_w + (BAR_COUNT - 1) * gap
-            bx = x - 8.0 + (26.0 - total_w) / 2.0
+            # Center cleanly relative to the capsule edge (never overlap text or border).
+            icon_center_x = x + 3.0 if self._rtl else x + 19.0
+            bx = icon_center_x - total_w / 2.0
             painter.setPen(Qt.PenStyle.NoPen)
             for i, val in enumerate(self._bars):
                 bh = max(4.0, val * max_h)
