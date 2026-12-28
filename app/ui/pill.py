@@ -300,6 +300,11 @@ class FloatingPill(QWidget):
         if has_preview:
             self._width.target = float(max(PILL_MIN_W, min(PILL_MAX_W, max(440.0, content_w))))
             self._height.target = float(PILL_EXPANDED_H)
+        elif self._style.id == "island":
+            # Authentic compact Apple Dynamic Island proportions.
+            island_w = 24.0 + 34.0 + 8.0 + status_w + 46.0
+            self._width.target = float(max(206.0, min(360.0, island_w)))
+            self._height.target = 42.0
         else:
             self._width.target = float(max(PILL_MIN_W, min(PILL_MAX_W, content_w)))
             self._height.target = float(PILL_COMPACT_H)
@@ -474,14 +479,14 @@ class FloatingPill(QWidget):
         cx_win = self.width() / 2.0 + self._shake_offset
         cy_win = self.height() / 2.0 + self._offset_y.value
         painter.translate(cx_win, cy_win)
-        sc = max(0.75, min(1.12, self._scale.value))
+        sc = max(0.55, min(1.12, self._scale.value))
         painter.scale(sc, sc)
 
         w = max(80.0, self._width.value)
-        h = max(36.0, self._height.value)
+        h = max(34.0, self._height.value)
         x0 = -w / 2.0
         y0 = -h / 2.0
-        radius = h / 2.0 if s.full_radius and h < 62.0 else min(26.0, h / 2.0)
+        radius = h / 2.0 if s.full_radius and h < 62.0 else (30.0 if s.id == "island" else min(26.0, h / 2.0))
         rect = QRectF(x0, y0, w, h)
 
         # Soft layered shadow strictly inside rounded geometry
@@ -566,8 +571,28 @@ class FloatingPill(QWidget):
         label = ("\u202b" + self._status_text + "\u202c") if self._rtl else self._status_text
         painter.drawText(text_rect, align, label)
 
-        # Minimal rounded hint chip
-        if self._hint_text and self._state == "listening" and not is_expanded:
+        # Authentic Dynamic Island: subtle 5-bar micro-waveform on opposite edge instead of a text chip
+        if s.id == "island" and self._state == "listening" and not is_expanded:
+            micro_colors = (
+                QColor(103, 232, 249),
+                QColor(99, 102, 241),
+                QColor(168, 85, 247),
+                QColor(99, 102, 241),
+                QColor(52, 211, 153),
+            )
+            mbw, mgap = 2.2, 2.2
+            mx = x0 + 18.0 if self._rtl else x0 + w - (5 * mbw + 4 * mgap) - 18.0
+            painter.setPen(Qt.PenStyle.NoPen)
+            for i in range(5):
+                val = self._bars[i + 2]
+                bh = max(4.0, val * 15.0)
+                painter.setBrush(micro_colors[i])
+                painter.drawRoundedRect(
+                    QRectF(mx + i * (mbw + mgap), top_center_y - bh / 2.0, mbw, bh),
+                    mbw / 2.0,
+                    mbw / 2.0,
+                )
+        elif self._hint_text and self._state == "listening" and not is_expanded:
             hint_w = self._measure_hint_width()
             chip_h = 22.0
             chip_x = x0 + 18.0 if self._rtl else x0 + w - hint_w - 18.0
