@@ -281,19 +281,29 @@ class DictationController(QObject):
         self._dashboard.raise_()
         self._dashboard.activateWindow()
 
-    def preview_pill(self) -> None:
+    def preview_pill(self, duration_ms: int = 2200) -> None:
         lang = self._settings.ui_lang
-        sample = (
-            "اگر یال a را به b وصل کنیم، گراف connected می‌شود."
-            if lang == "fa"
-            else "If we connect edge a to b, the graph becomes connected."
-        )
+        samples = {
+            "fa": "اگر یال a را به b وصل کنیم، گراف connected می‌شود.",
+            "ar": "يمكنك التحدث بالعربية أو English بسلاسة.",
+            "ru": "Можно говорить по-русски и вставлять English слова.",
+            "de": "Du kannst einfach auf Deutsch diktieren.",
+            "en": "If we connect edge a to b, the graph becomes connected.",
+        }
+        hints = {
+            "fa": "رها کنید",
+            "ar": "حرر للإنهاء",
+            "ru": "Отпустите",
+            "de": "Loslassen",
+            "en": "Release",
+        }
+        sample = samples.get(lang, samples["en"])
         self._pill.show_state(
             "listening",
             tr(lang, "pill_listening"),
-            hint_text=tr(lang, "pill_hold_hint"),
+            hint_text=hints.get(lang, tr(lang, "pill_hold_hint")),
             preview_text=sample,
-            auto_hide_ms=2600,
+            auto_hide_ms=duration_ms,
         )
 
     def show_settings(self) -> None:
