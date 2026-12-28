@@ -8,7 +8,7 @@ import sys
 import winreg
 from dataclasses import asdict
 
-from PySide6.QtCore import QObject, QUrl, Signal, Slot
+from PySide6.QtCore import QObject, Qt, QUrl, Signal, Slot
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
@@ -59,6 +59,26 @@ class _DashboardBridge(QObject):
     preview_requested = Signal()
     start_requested = Signal()
     history_cleared = Signal()
+    minimize_requested = Signal()
+    maximize_requested = Signal()
+    close_requested = Signal()
+    drag_requested = Signal()
+
+    @Slot()
+    def minimizeWindow(self) -> None:  # noqa: N802
+        self.minimize_requested.emit()
+
+    @Slot()
+    def toggleMaximize(self) -> None:  # noqa: N802
+        self.maximize_requested.emit()
+
+    @Slot()
+    def closeWindow(self) -> None:  # noqa: N802
+        self.close_requested.emit()
+
+    @Slot()
+    def startDrag(self) -> None:  # noqa: N802
+        self.drag_requested.emit()
 
     @Slot()
     def requestState(self) -> None:  # noqa: N802
@@ -105,8 +125,11 @@ class WebDashboardWindow(QWebEngineView):
         self._engine_state = engine_state
         self.setWindowTitle("TinyASR Desktop")
         self.setWindowIcon(build_tray_icon("ready"))
-        self.setMinimumSize(900, 620)
-        self.resize(1020, 700)
+        self.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window
+        )
+        self.setMinimumSize(860, 580)
+        self.resize(980, 660)
 
         self._channel = QWebChannel(self.page())
         self._bridge = _DashboardBridge(self)
@@ -115,10 +138,25 @@ class WebDashboardWindow(QWebEngineView):
         self._bridge.preview_requested.connect(self.preview_pill_requested.emit)
         self._bridge.start_requested.connect(self.start_dictation_requested.emit)
         self._bridge.history_cleared.connect(self.push_state)
+        self._bridge.minimize_requested.connect(self.showMinimized)
+        self._bridge.maximize_requested.connect(self._toggle_maximize)
+        self._bridge.close_requested.connect(self.hide)
+        self._bridge.drag_requested.connect(self._start_native_drag)
         self._channel.registerObject("dashboard", self._bridge)
         self.page().setWebChannel(self._channel)
 
         self.load(QUrl(dashboard_url))
+
+    def _toggle_maximize(self) -> None:
+        if self.isMaximized():
+            self.showNormal()
+        else:
+            self.showMaximized()
+
+    def _start_native_drag(self) -> None:
+        handle = self.windowHandle()
+        if handle is not None:
+            handle.startSystemMove()
 
     def _build_payload(self) -> dict:
         lang = self._settings.ui_lang

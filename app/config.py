@@ -71,7 +71,7 @@ class Settings:
     model_file: str = "en-fa.tzf"
     lang: str = "fa"
     ui_lang: str = "fa"  # "en", "fa", "ru", "de", "ar"
-    theme: str = "dark"  # "dark", "light", "system"
+    theme: str = "light"  # "light" (default), "dark", "system" — independent of pill_style
     pill_style: str = "obsidian"  # "obsidian", "island", "porcelain", "pearl", "frost_island", "titanium"
     mic_device: int | None = None  # None = system default
     auto_paste: bool = True

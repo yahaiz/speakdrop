@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>TinyASR Desktop — Dashboard Concepts</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Vazirmatn:wght@400;500;600;700&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: "Vazirmatn", "Inter", system-ui, sans-serif;
+    background: #08090c;
+    color: #eef2f6;
+    min-height: 100vh;
+    padding: 32px 28px 64px;
+  }
+
+  .picker-header {
+    max-width: 1120px;
+    margin: 0 auto 24px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  .picker-header h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+  .picker-header p { font-size: 13px; color: #7e8797; margin-top: 4px; }
+
+  .tab-bar {
+    display: inline-flex;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.09);
+    border-radius: 11px;
+    padding: 4px;
+    gap: 3px;
+  }
+
+  .tab-bar button {
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    border: none;
+    background: transparent;
+    color: #8f98a8;
+    padding: 7px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .tab-bar button:hover { color: #eef2f6; }
+  .tab-bar button.active {
+    background: #f4f4f5;
+    color: #09090b;
+    font-weight: 600;
+  }
+
+  .concept-meta {
+    max-width: 1120px;
+    margin: 0 auto 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12.5px;
+    color: #8f98a8;
+    padding: 0 4px;
+  }
+  .concept-meta strong { color: #f1f5f9; font-size: 13.5px; }
+
+  .window-frame {
+    max-width: 1120px;
+    margin: 0 auto;
+    height: 620px;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 32px 90px rgba(0,0,0,0.68), 0 0 0 1px rgba(255,255,255,0.08);
+    display: none;
+    flex-direction: column;
+  }
+  .window-frame.active { display: flex; }
+
+  /* Custom minimal window chrome (replaces ugly blue Windows bar) */
+  .win-bar {
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    flex-shrink: 0;
+    font-size: 11.5px;
+  }
+  .win-dots { display: flex; gap: 8px; direction: ltr; align-items: center; }
+  .win-ctrl {
+    display: flex; gap: 14px; direction: ltr; align-items: center; opacity: 0.55;
+  }
+  .win-ctrl svg { width: 12px; height: 12px; }
+
+  .win-body { flex: 1; overflow: hidden; display: flex; }
+
+  /* Shared tiny helpers */
+  .ic { width: 16px; height: 16px; flex-shrink: 0; }
+  .ic-sm { width: 14px; height: 14px; flex-shrink: 0; }
+  .ltr { direction: ltr; unicode-bidi: isolate; }
+
+  /* =========================================================
+     CONCEPT A: LINEAR CALM (Hairline rows, zero box soup)
+     ========================================================= */
+  .c-linear { background: #0e0f12; color: #f4f4f5; }
+  .c-linear .win-bar { background: #0e0f12; border-bottom: 1px solid rgba(255,255,255,0.05); color: #71717a; }
+  .c-linear aside {
+    width: 210px;
+    background: #0c0d10;
+    border-inline-end: 1px solid rgba(255,255,255,0.06);
+    padding: 18px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .c-linear .brand {
+    display: flex; align-items: center; gap: 9px; padding: 2px 10px 18px;
+    font-size: 13.5px; font-weight: 600; color: #fafafa;
+  }
+  .c-linear .brand-mark {
+    width: 22px; height: 22px; border-radius: 6px; background: #fafafa; color: #09090b;
+    display: grid; place-items: center;
+  }
+  .c-linear .nav {
+    display: flex; align-items: center; gap: 9px;
+    padding: 7px 10px; border-radius: 7px; font-size: 12.5px; color: #8c8f99; cursor: pointer;
+  }
+  .c-linear .nav.active { background: rgba(255,255,255,0.07); color: #fafafa; font-weight: 500; }
+  .c-linear .nav:not(.active):hover { color: #d4d4d8; }
+  .c-linear .aside-foot {
+    margin-top: auto; padding: 10px 10px 2px; border-top: 1px solid rgba(255,255,255,0.06);
+    font-size: 11px; color: #71717a; display: flex; align-items: center; gap: 7px;
+  }
+  .c-linear .live-dot { width: 6px; height: 6px; border-radius: 50%; background: #22c55e; }
+  .c-linear main {
+    flex: 1; padding: 36px 54px; overflow-y: auto;
+  }
+  .c-linear .inner { max-width: 680px; margin: 0 auto; }
+  .c-linear h2 { font-size: 18px; font-weight: 600; margin-bottom: 4px; letter-spacing: -0.01em; }
+  .c-linear .lead { font-size: 12.5px; color: #71717a; margin-bottom: 28px; }
+  .c-linear .meta-strip {
+    display: flex; align-items: center; gap: 28px;
+    padding: 14px 0 22px;
+    border-bottom: 1px solid rgba(255,255,255,0.07);
+    margin-bottom: 28px;
+  }
+  .c-linear .meta-item span { display: block; font-size: 11px; color: #71717a; margin-bottom: 4px; }
+  .c-linear .meta-item strong { font-size: 13px; font-weight: 500; color: #f4f4f5; }
+  .c-linear .kbd-plain {
+    font-family: "Inter", monospace; font-size: 11px; font-weight: 500;
+    padding: 2px 6px; border-radius: 5px;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: #e4e4e7;
+  }
+  .c-linear .act-btn {
+    margin-inline-start: auto;
+    border: none; background: #fafafa; color: #09090b;
+    font: inherit; font-size: 12px; font-weight: 600;
+    padding: 7px 14px; border-radius: 7px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .c-linear .sec-title { font-size: 11.5px; font-weight: 500; color: #71717a; margin-bottom: 6px; }
+  .c-linear .list-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 13px 4px; border-bottom: 1px solid rgba(255,255,255,0.05); gap: 16px;
+  }
+  .c-linear .list-row .t { font-size: 13px; color: #e4e4e7; }
+  .c-linear .list-row .m { font-size: 11px; color: #63666f; margin-top: 2px; }
+  .c-linear .icon-copy {
+    border: none; background: transparent; color: #71717a; cursor: pointer;
+    width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center;
+  }
+  .c-linear .icon-copy:hover { background: rgba(255,255,255,0.07); color: #fafafa; }
+
+  /* =========================================================
+     CONCEPT B: RAYCAST FOCUS (No sidebar, top pill tabs)
+     ========================================================= */
+  .c-raycast {
+    background: #101115;
+    background-image: radial-gradient(560px circle at 50% -10%, rgba(45,212,191,0.09), transparent 65%);
+    color: #f4f4f5;
+  }
+  .c-raycast .win-bar { background: transparent; color: #71717a; }
+  .c-raycast .shell {
+    flex: 1; display: flex; flex-direction: column; overflow: hidden;
+  }
+  .c-raycast .topbar {
+    max-width: 740px; width: 100%; margin: 6px auto 0;
+    padding: 0 24px 18px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .c-raycast .top-tabs {
+    display: inline-flex; gap: 4px;
+    background: rgba(255,255,255,0.04); padding: 3px; border-radius: 9px;
+  }
+  .c-raycast .top-tabs span {
+    font-size: 12px; color: #8c8f99; padding: 5px 12px; border-radius: 6px; cursor: pointer;
+  }
+  .c-raycast .top-tabs span.active {
+    background: rgba(255,255,255,0.10); color: #fafafa; font-weight: 500;
+  }
+  .c-raycast .brand-sm { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .c-raycast .dot-teal { width: 7px; height: 7px; border-radius: 50%; background: #2dd4bf; box-shadow: 0 0 8px #2dd4bf; }
+  .c-raycast .content {
+    max-width: 740px; width: 100%; margin: 0 auto; padding: 32px 24px; overflow-y: auto;
+  }
+  .c-raycast .hero {
+    display: flex; align-items: center; justify-content: space-between; gap: 20px;
+    margin-bottom: 34px;
+  }
+  .c-raycast .hero h2 { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+  .c-raycast .hero p { font-size: 12.5px; color: #7e838f; margin-top: 4px; }
+  .c-raycast .hero-kbd {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 9px 14px; border-radius: 10px;
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.09);
+    font-size: 12px; color: #a1a1aa;
+  }
+  .c-raycast .kbd-t {
+    font-family: "Inter", monospace; font-size: 11px; font-weight: 600; color: #fafafa;
+    padding: 2px 6px; border-radius: 5px; background: rgba(255,255,255,0.08);
+  }
+  .c-raycast .clean-list { display: flex; flex-direction: column; }
+  .c-raycast .c-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 12px; border-radius: 10px; transition: background 0.15s ease;
+  }
+  .c-raycast .c-row:hover { background: rgba(255,255,255,0.035); }
+  .c-raycast .c-row .t { font-size: 13.5px; }
+  .c-raycast .c-row .time { font-size: 11.5px; color: #63666f; font-variant-numeric: tabular-nums; }
+  .c-raycast .quick-strip {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 30px;
+  }
+  .c-raycast .q-tile {
+    padding: 13px 15px; border-radius: 11px;
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+    display: flex; align-items: center; justify-content: space-between; font-size: 12.5px;
+  }
+  .c-raycast .q-tile small { color: #71717a; font-size: 11px; display: block; margin-top: 2px; }
+  .c-raycast .q-tile svg { color: #2dd4bf; }
+
+  /* =========================================================
+     CONCEPT C: APPLE DAYLIGHT (Warm serene light editorial)
+     ========================================================= */
+  .c-apple { background: #f6f6f4; color: #18181b; }
+  .c-apple .win-bar { background: #f6f6f4; border-bottom: 1px solid rgba(0,0,0,0.05); color: #71717a; }
+  .c-apple aside {
+    width: 218px; padding: 20px 14px;
+    background: #efefe9; border-inline-end: 1px solid rgba(0,0,0,0.06);
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .c-apple .brand {
+    font-size: 14px; font-weight: 700; padding: 4px 10px 20px; color: #18181b;
+    display: flex; align-items: center; gap: 9px;
+  }
+  .c-apple .brand-dot {
+    width: 24px; height: 24px; border-radius: 7px; background: #0f766e; color: #fff;
+    display: grid; place-items: center;
+  }
+  .c-apple .nav {
+    display: flex; align-items: center; gap: 9px;
+    padding: 8px 11px; border-radius: 8px; font-size: 12.5px; color: #52525b; cursor: pointer;
+  }
+  .c-apple .nav.active { background: #ffffff; color: #0f172a; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .c-apple main { flex: 1; padding: 36px 52px; overflow-y: auto; }
+  .c-apple .inner { max-width: 680px; margin: 0 auto; }
+  .c-apple h2 { font-size: 21px; font-weight: 700; color: #0f172a; letter-spacing: -0.02em; }
+  .c-apple .lead { font-size: 13px; color: #71717a; margin: 4px 0 26px; }
+  .c-apple .group {
+    background: #ffffff; border-radius: 14px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04), 0 8px 24px rgba(0,0,0,0.03);
+    overflow: hidden; margin-bottom: 24px;
+  }
+  .c-apple .g-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 18px; font-size: 13px;
+  }
+  .c-apple .g-row + .g-row { border-top: 1px solid rgba(0,0,0,0.05); }
+  .c-apple .g-row .sub { color: #71717a; font-size: 12px; }
+  .c-apple .pill-btn {
+    border: none; background: #0f766e; color: #fff; font: inherit;
+    font-size: 12px; font-weight: 600; padding: 7px 14px; border-radius: 999px; cursor: pointer;
+  }
+  .c-apple .sec-lbl { font-size: 11.5px; font-weight: 600; color: #71717a; padding: 0 6px 8px; }
+  .c-apple .kbd-light {
+    font-family: "Inter", monospace; font-size: 11px; font-weight: 600;
+    padding: 2px 7px; border-radius: 6px; background: #f4f4f5; border: 1px solid #e4e4e7; color: #18181b;
+  }
+
+  /* =========================================================
+     CONCEPT D: STUDIO SPLIT (Live Capsule Stage + Minimal Rows)
+     ========================================================= */
+  .c-studio { background: #090a0d; color: #f4f4f5; }
+  .c-studio .win-bar { background: #090a0d; border-bottom: 1px solid rgba(255,255,255,0.05); color: #71717a; }
+  .c-studio .grid {
+    flex: 1; display: grid; grid-template-columns: 380px 1fr; overflow: hidden;
+  }
+  .c-studio .stage-col {
+    background: #0d0f14;
+    border-inline-end: 1px solid rgba(255,255,255,0.06);
+    padding: 28px 26px;
+    display: flex; flex-direction: column; gap: 22px;
+  }
+  .c-studio .stage-box {
+    height: 190px; border-radius: 16px;
+    background: radial-gradient(circle at 50% 45%, rgba(45,212,191,0.12), transparent 65%), #07080b;
+    border: 1px solid rgba(255,255,255,0.07);
+    display: grid; place-items: center;
+  }
+  .c-studio .demo-pill {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 11px 18px; border-radius: 999px;
+    background: #050507; border: 1px solid rgba(255,255,255,0.12);
+    box-shadow: 0 20px 44px rgba(0,0,0,0.65);
+    font-size: 12.5px; color: #fafafa;
+  }
+  .c-studio .orb {
+    width: 14px; height: 14px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #67e8f9, #6366f1);
+    box-shadow: 0 0 12px rgba(99,102,241,0.75);
+  }
+  .c-studio .ctl-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 11px 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 12.5px;
+  }
+  .c-studio .ctl-row span { color: #8c8f99; }
+  .c-studio .ctl-row strong { color: #fafafa; font-weight: 500; }
+  .c-studio .sw {
+    width: 34px; height: 19px; border-radius: 99px; background: #2dd4bf; position: relative;
+  }
+  .c-studio .sw::after {
+    content: ""; position: absolute; width: 13px; height: 13px; border-radius: 50%;
+    background: #06201d; top: 3px; left: 3px;
+  }
+  .c-studio .main-col { padding: 28px 34px; overflow-y: auto; }
+  .c-studio .main-col h2 { font-size: 17px; font-weight: 600; margin-bottom: 18px; }
+  .c-studio .style-mini-row {
+    display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 26px;
+  }
+  .c-studio .chip {
+    padding: 6px 12px; border-radius: 999px; font-size: 11.5px;
+    border: 1px solid rgba(255,255,255,0.10); color: #a1a1aa; cursor: pointer;
+  }
+  .c-studio .chip.active { background: #fafafa; color: #09090b; border-color: #fafafa; font-weight: 600; }
+  .c-studio .h-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 13px 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 13px;
+  }
+  .c-studio .h-row small { color: #63666f; font-size: 11px; }
+
+  .hint-footer {
+    max-width: 1120px; margin: 18px auto 0; text-align: center;
+    font-size: 12.5px; color: #71717a;
+  }
+</style>
+</head>
+<body>
+
+  <div class="picker-header">
+    <div>
+      <h1>نمونه‌های طراحی داشبورد TinyASR Desktop</h1>
+      <p>هنوز هیچ‌کدام داخل برنامه اعمال نشده‌اند. یکی را انتخاب کنید تا دقیقاً همان را بسازم.</p>
+    </div>
+    <div class="tab-bar" id="tabs">
+      <button class="active" data-target="a">A · Linear Calm</button>
+      <button data-target="b">B · Raycast Focus</button>
+      <button data-target="c">C · Apple Daylight</button>
+      <button data-target="d">D · Studio Split</button>
+    </div>
+  </div>
+
+  <div class="concept-meta">
+    <strong id="meta-title">A · Linear Calm</strong>
+    <span id="meta-desc">بدون باکس‌توی‌باکس، فقط خطوط نازک، فاصله‌گذاری دقیق، نوار کناری مینیمال و آیکون‌های تمیز.</span>
+  </div>
+
+  <!-- ===== CONCEPT A: LINEAR CALM ===== -->
+  <div class="window-frame c-linear active" id="win-a">
+    <div class="win-bar">
+      <span>TinyASR Desktop</span>
+      <div class="win-ctrl">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="5" width="14" height="14" rx="1"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+      </div>
+    </div>
+    <div class="win-body">
+      <aside>
+        <div class="brand">
+          <div class="brand-mark"><svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="6" y1="10" x2="6" y2="14"/><line x1="12" y1="6" x2="12" y2="18"/><line x1="18" y1="9" x2="18" y2="15"/></svg></div>
+          TinyASR
+        </div>
+        <div class="nav active"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>نمای کلی</div>
+        <div class="nav"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/></svg>ظاهر</div>
+        <div class="nav"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/></svg>دیکته</div>
+        <div class="nav"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>تاریخچه</div>
+        <div class="nav"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20h16"/><path d="m14 6 4 4L8 20H4v-4Z"/></svg>اصلاح متن</div>
+        <div class="aside-foot"><span class="live-dot"></span>لوکال · آماده</div>
+      </aside>
+      <main>
+        <div class="inner">
+          <h2>نمای کلی</h2>
+          <p class="lead">وضعیت موتور و آخرین تبدیل‌های صوتی شما</p>
+
+          <div class="meta-strip">
+            <div class="meta-item"><span>شورتکات</span><strong><span class="ltr"><span class="kbd-plain">Ctrl</span> <span class="kbd-plain">Space</span></span></strong></div>
+            <div class="meta-item"><span>مدل فعال</span><strong>فارسی + انگلیسی</strong></div>
+            <div class="meta-item"><span>استایل کپسول</span><strong>Obsidian Glass</strong></div>
+            <button class="act-btn">
+              <svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              پیش‌نمایش
+            </button>
+          </div>
+
+          <div class="sec-title">آخرین تبدیل‌ها</div>
+          <div class="list-row">
+            <div><div class="t">سلام. چطوری خوبی؟</div><div class="m">۰۱:۴۸ · en-fa</div></div>
+            <button class="icon-copy" title="کپی"><svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+          </div>
+          <div class="list-row">
+            <div><div class="t">سلام به به، چطوری خوبی؟</div><div class="m">۰۱:۴۳ · en-fa</div></div>
+            <button class="icon-copy" title="کپی"><svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+          </div>
+          <div class="list-row">
+            <div><div class="t">اگر یال a را به b وصل کنیم، گراف connected می‌شود.</div><div class="m">۰۱:۴۰ · en-fa</div></div>
+            <button class="icon-copy" title="کپی"><svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+          </div>
+          <div class="list-row">
+            <div><div class="t">سلام داداش.</div><div class="m">۰۱:۳۹ · en-fa</div></div>
+            <button class="icon-copy" title="کپی"><svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ===== CONCEPT B: RAYCAST FOCUS ===== -->
+  <div class="window-frame c-raycast" id="win-b">
+    <div class="win-bar">
+      <span></span>
+      <div class="win-ctrl">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+      </div>
+    </div>
+    <div class="shell">
+      <div class="topbar">
+        <div class="brand-sm"><span class="dot-teal"></span>TinyASR Desktop</div>
+        <div class="top-tabs">
+          <span class="active">نمای کلی</span>
+          <span>ظاهر</span>
+          <span>دیکته</span>
+          <span>تاریخچه</span>
+        </div>
+      </div>
+      <div class="content">
+        <div class="hero">
+          <div>
+            <h2>آماده برای دیکته</h2>
+            <p>مدل دوزبانه فارسی + انگلیسی به‌صورت لوکال در حافظه است.</p>
+          </div>
+          <div class="hero-kbd">
+            نگه دارید
+            <span class="ltr"><span class="kbd-t">Ctrl</span> <span class="kbd-t">Space</span></span>
+          </div>
+        </div>
+
+        <div class="quick-strip">
+          <div class="q-tile"><div>مدل<small>en-fa · 28.7 MB</small></div><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/></svg></div>
+          <div class="q-tile"><div>کپسول<small>Dynamic Island</small></div><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="8" width="18" height="8" rx="4"/></svg></div>
+          <div class="q-tile"><div>مکان<small>پایین وسط</small></div><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/></svg></div>
+        </div>
+
+        <div class="clean-list">
+          <div class="c-row"><span class="t">سلام. چطوری خوبی؟</span><span class="time">۰۱:۴۸</span></div>
+          <div class="c-row"><span class="t">سلام به به، چطوری خوبی؟</span><span class="time">۰۱:۴۳</span></div>
+          <div class="c-row"><span class="t">اگر یال a را به b وصل کنیم، گراف connected می‌شود.</span><span class="time">۰۱:۴۰</span></div>
+          <div class="c-row"><span class="t">سلام داداش.</span><span class="time">۰۱:۳۹</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== CONCEPT C: APPLE DAYLIGHT ===== -->
+  <div class="window-frame c-apple" id="win-c">
+    <div class="win-bar">
+      <span>TinyASR Desktop</span>
+      <div class="win-ctrl">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+      </div>
+    </div>
+    <div class="win-body">
+      <aside>
+        <div class="brand">
+          <div class="brand-dot"><svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="6" y1="10" x2="6" y2="14"/><line x1="12" y1="6" x2="12" y2="18"/><line x1="18" y1="9" x2="18" y2="15"/></svg></div>
+          TinyASR
+        </div>
+        <div class="nav active"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>نمای کلی</div>
+        <div class="nav"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/></svg>ظاهر و کپسول</div>
+        <div class="nav"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/></svg>دیکته و صدا</div>
+        <div class="nav"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>تاریخچه</div>
+      </aside>
+      <main>
+        <div class="inner">
+          <h2>نمای کلی</h2>
+          <p class="lead">تبدیل صوت به متن سریع و خصوصی روی دستگاه شما</p>
+
+          <div class="sec-lbl">تنظیمات فعال</div>
+          <div class="group">
+            <div class="g-row"><span>شورتکات سراسری</span><span class="ltr"><span class="kbd-light">Ctrl</span> <span class="kbd-light">Space</span></span></div>
+            <div class="g-row"><span>مدل تشخیص گفتار</span><span class="sub">فارسی + انگلیسی (en-fa)</span></div>
+            <div class="g-row"><span>پیش‌نمایش کپسول</span><button class="pill-btn">نمایش روی دسکتاپ</button></div>
+          </div>
+
+          <div class="sec-lbl">آخرین تبدیل‌ها</div>
+          <div class="group">
+            <div class="g-row"><span>سلام. چطوری خوبی؟</span><span class="sub">۰۱:۴۸</span></div>
+            <div class="g-row"><span>سلام به به، چطوری خوبی؟</span><span class="sub">۰۱:۴۳</span></div>
+            <div class="g-row"><span>اگر یال a را به b وصل کنیم، گراف connected می‌شود.</span><span class="sub">۰۱:۴۰</span></div>
+            <div class="g-row"><span>سلام داداش.</span><span class="sub">۰۱:۳۹</span></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ===== CONCEPT D: STUDIO SPLIT ===== -->
+  <div class="window-frame c-studio" id="win-d">
+    <div class="win-bar">
+      <span>TinyASR Studio</span>
+      <div class="win-ctrl">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="stage-col">
+        <div class="stage-box">
+          <div class="demo-pill"><span class="orb"></span><span>در حال گوش دادن...</span></div>
+        </div>
+        <div>
+          <div class="ctl-row"><span>شورتکات</span><strong class="ltr">Ctrl + Space</strong></div>
+          <div class="ctl-row"><span>مدل</span><strong>en-fa · لوکال</strong></div>
+          <div class="ctl-row"><span>درج مستقیم</span><div class="sw"></div></div>
+          <div class="ctl-row"><span>مکان</span><strong>پایین وسط</strong></div>
+        </div>
+      </div>
+      <div class="main-col">
+        <h2>استایل کپسول</h2>
+        <div class="style-mini-row">
+          <span class="chip">Obsidian Glass</span>
+          <span class="chip active">Dynamic Island</span>
+          <span class="chip">Porcelain</span>
+          <span class="chip">Smoked Pearl</span>
+          <span class="chip">Frost Island</span>
+          <span class="chip">Titanium</span>
+        </div>
+
+        <h2>آخرین تبدیل‌ها</h2>
+        <div class="h-row"><span>سلام. چطوری خوبی؟</span><small>۰۱:۴۸</small></div>
+        <div class="h-row"><span>سلام به به، چطوری خوبی؟</span><small>۰۱:۴۳</small></div>
+        <div class="h-row"><span>اگر یال a را به b وصل کنیم، گراف connected می‌شود.</span><small>۰۱:۴۰</small></div>
+        <div class="h-row"><span>سلام داداش.</span><small>۰۱:۳۹</small></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hint-footer">حرف موردعلاقه‌تان (A، B، C یا D) را بگویید تا کل برنامه (همراه با حذف نوار آبی ویندوز!) را دقیقاً همان‌طور بازطراحی کنم.</div>
+
+<script>
+const META = {
+  a: { title: "A · Linear Calm", desc: "بدون باکس‌توی‌باکس، فقط خطوط نازک، فاصله‌گذاری دقیق، نوار کناری مینیمال و آیکون‌های تمیز." },
+  b: { title: "B · Raycast Focus", desc: "بدون سایدبار — تک‌ستونه با تب‌های بالا، تمرکز کامل روی کار و بیشترین فضای خالی." },
+  c: { title: "C · Apple Daylight", desc: "تم روشن گرم و صمیمی با کارت‌های سفید تمیز، سایه‌ی نرم به‌جای حاشیه و ظاهر شبیه macOS." },
+  d: { title: "D · Studio Split", desc: "تقسیم دو‌ستونه: پیش‌نمایش زنده‌ی کپسول و کنترل‌های اصلی سمت راست، استایل‌ها و تاریخچه سمت چپ." },
+};
+document.getElementById("tabs").addEventListener("click", ev => {
+  const b = ev.target.closest("button");
+  if (!b) return;
+  const t = b.dataset.target;
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("active", x === b));
+  document.querySelectorAll(".window-frame").forEach(w => w.classList.toggle("active", w.id === "win-" + t));
+  document.getElementById("meta-title").textContent = META[t].title;
+  document.getElementById("meta-desc").textContent = META[t].desc;
+});
+</script>
+</body>
+</html>
