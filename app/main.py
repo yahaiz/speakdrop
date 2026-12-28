@@ -31,9 +31,9 @@ from app.hotkeys import GlobalHotkeyManager, format_hotkey_display
 from app.i18n import is_rtl, tr
 from app.injector import inject_text
 from app.server import LocalAssetServer
-from app.ui.dashboard import DashboardWindow
 from app.ui.pill import FloatingPill
 from app.ui.tray import TrayController
+from app.ui.web_dashboard import WebDashboardWindow
 
 
 class DictationController(QObject):
@@ -46,7 +46,7 @@ class DictationController(QObject):
         self._state: str = "loading"  # loading, ready, listening, refining
         self._latest_text: str = ""
         self._cancelled: bool = False
-        self._dashboard: DashboardWindow | None = None
+        self._dashboard: WebDashboardWindow | None = None
 
         self._server = LocalAssetServer(ROOT_DIR)
         self._server.start()
@@ -66,7 +66,7 @@ class DictationController(QObject):
 
         # Open full Dashboard on normal launch (skip when started with --tray).
         if "--tray" not in sys.argv:
-            self.show_dashboard(page=0)
+            self.show_dashboard(page="overview")
 
         # Fallback timer in case final event is delayed
         self._finalize_timeout = QTimer(self)
@@ -265,14 +265,18 @@ class DictationController(QObject):
         self._settings.pill_y = y
         save_settings(self._settings)
 
-    def show_dashboard(self, page: int | None = None) -> None:
+    def show_dashboard(self, page: str | None = None) -> None:
         if self._dashboard is None:
-            self._dashboard = DashboardWindow(self._settings, engine_state=self._state)
+            self._dashboard = WebDashboardWindow(
+                self._server.dashboard_url,
+                self._settings,
+                engine_state=self._state,
+            )
             self._dashboard.settings_changed.connect(self._on_settings_saved)
             self._dashboard.preview_pill_requested.connect(self.preview_pill)
             self._dashboard.start_dictation_requested.connect(self._on_tray_toggle)
         if page is not None:
-            self._dashboard._switch_page(page)
+            self._dashboard.switch_tab(page)
         self._dashboard.show()
         self._dashboard.raise_()
         self._dashboard.activateWindow()
@@ -293,7 +297,7 @@ class DictationController(QObject):
         )
 
     def show_settings(self) -> None:
-        self.show_dashboard(page=1)
+        self.show_dashboard(page="appearance")
 
     def _on_settings_saved(self, new_settings: Settings) -> None:
         prev_model = self._settings.model_file
@@ -305,11 +309,13 @@ class DictationController(QObject):
             self._engine.load_model(new_settings.model_file)
 
     def show_history(self) -> None:
-        self.show_dashboard(page=3)
+        self.show_dashboard(page="history")
 
     def quit(self) -> None:
         self._hotkeys.stop()
         self._mic.stop()
+        if self._dashboard is not None:
+            self._dashboard.deleteLater()
         self._engine.shutdown()
         self._server.stop()
         self._tray.hide()

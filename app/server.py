@@ -63,6 +63,10 @@ class LocalAssetServer:
     def engine_url(self) -> str:
         return f"http://127.0.0.1:{self.port}/web/desktop_engine.html"
 
+    @property
+    def dashboard_url(self) -> str:
+        return f"http://127.0.0.1:{self.port}/web/dashboard.html"
+
     def start(self) -> None:
         self._thread.start()
 
