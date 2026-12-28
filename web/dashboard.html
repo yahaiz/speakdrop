@@ -192,175 +192,123 @@
     margin-bottom: 20px;
   }
 
-  /* Unified Capsule Studio Card */
-  .studio-card {
-    background: var(--group);
-    border-radius: 16px;
-    box-shadow: var(--group-shadow);
-    overflow: hidden;
+  /* Redesigned Appearance: Real Mini-Capsule Cards + Crisp 3x2 Position Matrix */
+  .capsule-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
   }
-  .studio-stage {
-    position: relative;
-    padding: 24px 24px 20px;
-    background:
-      radial-gradient(360px circle at 18% 22%, rgba(20, 184, 166, 0.16), transparent 65%),
-      radial-gradient(380px circle at 84% 78%, rgba(99, 102, 241, 0.14), transparent 65%),
-      linear-gradient(135deg, #edf2f7 0%, #e4eaf3 100%);
+  @media (max-width: 720px) {
+    .capsule-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  .cap-card {
+    border: 1.5px solid var(--border-soft);
+    background: var(--group);
+    border-radius: 14px;
+    padding: 8px 8px 11px;
+    cursor: pointer;
+    text-align: center;
+    box-shadow: var(--group-shadow);
+    transition: transform 0.18s var(--ease), border-color 0.18s var(--ease), box-shadow 0.18s var(--ease);
+    font: inherit;
+    color: var(--text);
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: 8px;
+    gap: 9px;
   }
-  body.theme-dark .studio-stage {
-    background:
-      radial-gradient(360px circle at 18% 22%, rgba(45, 212, 191, 0.14), transparent 65%),
-      radial-gradient(380px circle at 84% 78%, rgba(99, 102, 241, 0.14), transparent 65%),
-      linear-gradient(135deg, #171a24 0%, #0e1017 100%);
+  .cap-card:hover { transform: translateY(-2px); border-color: var(--muted); }
+  .cap-card.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft), var(--group-shadow);
   }
-  .studio-screen {
-    position: relative;
-    width: 100%;
-    max-width: 520px;
-    height: 158px;
-    border-radius: 13px;
-    background: rgba(255, 255, 255, 0.45);
-    backdrop-filter: blur(8px);
-    border: 1px solid rgba(15, 23, 42, 0.08);
-    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
-    overflow: hidden;
-    direction: ltr;
-  }
-  body.theme-dark .studio-screen {
-    background: rgba(15, 18, 26, 0.45);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
-  }
-  .studio-tb {
-    position: absolute;
-    left: 12px;
-    right: 12px;
-    bottom: 8px;
-    height: 10px;
-    border-radius: 5px;
-    background: rgba(15, 23, 42, 0.08);
-  }
-  body.theme-dark .studio-tb { background: rgba(255, 255, 255, 0.07); }
-
-  .sz {
-    position: absolute;
-    width: 33.33%;
-    height: 45%;
-    border: none;
-    background: transparent;
-    cursor: pointer;
+  .cap-preview {
+    height: 68px;
+    border-radius: 10px;
     display: grid;
     place-items: center;
+    background: linear-gradient(135deg, #1b202b, #0f1218);
   }
-  .sz::after {
-    content: "";
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--muted);
-    opacity: 0.40;
-    transition: all 0.2s var(--ease);
+  .cap-preview.day {
+    background: linear-gradient(135deg, #e8edf5, #dce4ef);
   }
-  .sz:hover::after {
-    opacity: 1;
-    transform: scale(1.45);
-    background: var(--accent);
-  }
-  .sz[data-pos="top-left"] { top: 6px; left: 0; }
-  .sz[data-pos="top-center"] { top: 6px; left: 33.33%; }
-  .sz[data-pos="top-right"] { top: 6px; left: 66.66%; }
-  .sz[data-pos="bottom-left"] { bottom: 20px; left: 0; }
-  .sz[data-pos="bottom-center"] { bottom: 20px; left: 33.33%; }
-  .sz[data-pos="bottom-right"] { bottom: 20px; left: 66.66%; }
-  .sz.active-dot::after { opacity: 0; }
-
-  /* Floating preview capsule inside studio screen */
-  .fp {
-    position: absolute;
-    width: 118px;
-    height: 28px;
+  .cap-pill {
+    width: 78%;
+    max-width: 132px;
+    height: 30px;
     border-radius: 999px;
-    pointer-events: none;
     display: flex;
     align-items: center;
     gap: 8px;
     padding: 0 11px;
     direction: ltr;
-    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.20);
-    transition: left 0.42s cubic-bezier(0.34, 1.2, 0.64, 1), top 0.42s cubic-bezier(0.34, 1.2, 0.64, 1);
   }
-  .fp .mwave { gap: 2px; height: 11px; }
-  .fp .mwave i { width: 2px; }
-  .fp .morb { width: 10px; height: 10px; }
-  .fp .mline { height: 3px; }
+  .cap-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .cap-card.active .cap-name { color: var(--accent); }
 
-  .studio-swatches {
+  /* Crisp 3x2 Position Matrix (replaces empty wireframe monitor) */
+  .pos-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 10px;
-    padding: 16px 18px;
-    border-top: 1px solid var(--divider);
+    gap: 8px;
+    padding: 14px;
+    direction: ltr;
   }
-  @media (max-width: 680px) {
-    .studio-swatches { grid-template-columns: repeat(2, 1fr); }
-  }
-  .swatch-btn {
+  .pos-tile {
     border: 1.5px solid var(--border-soft);
     background: var(--bg);
-    border-radius: 12px;
-    padding: 10px 12px;
+    border-radius: 11px;
+    padding: 12px 10px;
     cursor: pointer;
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 10px;
+    gap: 7px;
     font: inherit;
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 500;
-    color: var(--text);
-    text-align: start;
+    color: var(--muted);
     transition: all 0.18s var(--ease);
   }
-  .swatch-btn:hover { border-color: var(--muted); }
-  .swatch-btn.active {
+  .pos-tile:hover { border-color: var(--muted); color: var(--text); }
+  .pos-tile.active {
     border-color: var(--accent);
     background: var(--accent-soft);
     color: var(--accent);
     font-weight: 600;
   }
-  .swatch-dot {
-    width: 24px;
-    height: 16px;
-    border-radius: 999px;
-    flex-shrink: 0;
-    display: grid;
-    place-items: center;
-    border: 1px solid rgba(255,255,255,0.16);
+  .pos-mini {
+    width: 44px;
+    height: 26px;
+    border-radius: 5px;
+    border: 1.2px solid currentColor;
+    opacity: 0.72;
+    position: relative;
   }
-  .swatch-dot i {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    display: block;
+  .pos-mini i {
+    position: absolute;
+    width: 14px;
+    height: 4px;
+    border-radius: 99px;
+    background: currentColor;
   }
-  .sd-obsidian { background: #12161e; } .sd-obsidian i { background: #2dd4bf; }
-  .sd-island { background: #050507; } .sd-island i { background: #818cf8; }
-  .sd-porcelain { background: #ffffff; border-color: rgba(15,23,42,0.15); } .sd-porcelain i { background: #0d9488; }
-  .sd-pearl { background: #22252d; } .sd-pearl i { background: #f4f4f5; }
-  .sd-frost_island { background: #f1f5f9; border-color: rgba(15,23,42,0.12); } .sd-frost_island i { background: #0ea5e9; }
-  .sd-titanium { background: linear-gradient(180deg, #1d222b, #0e1014); } .sd-titanium i { background: #38bdf8; }
+  .pos-tile.active .pos-mini { opacity: 1; }
+  .pm-tl i { top: 4px; left: 4px; }
+  .pm-tc i { top: 4px; left: 50%; transform: translateX(-50%); }
+  .pm-tr i { top: 4px; right: 4px; }
+  .pm-bl i { bottom: 4px; left: 4px; }
+  .pm-bc i { bottom: 4px; left: 50%; transform: translateX(-50%); }
+  .pm-br i { bottom: 4px; right: 4px; }
 
-  .studio-footer {
+  .pos-bar-foot {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding: 11px 18px;
-    border-top: 1px solid var(--divider);
-    font-size: 12px;
+    padding: 0 16px 13px;
+    font-size: 11.5px;
     color: var(--muted);
   }
   .theme-ic {
@@ -376,7 +324,6 @@
     font-size: 11.5px;
     font-weight: 600;
     cursor: pointer;
-    margin-inline-start: 8px;
   }
   .link-reset:hover { text-decoration: underline; }
 
@@ -831,29 +778,25 @@
           </div>
         </div>
 
-        <div class="group-label" data-i18n="lbl_pill_style"></div>
-        <div class="studio-card">
-          <div class="studio-stage">
-            <div class="studio-screen">
-              <button class="sz" data-pos="top-left" aria-label="top-left"></button>
-              <button class="sz" data-pos="top-center" aria-label="top-center"></button>
-              <button class="sz" data-pos="top-right" aria-label="top-right"></button>
-              <button class="sz" data-pos="bottom-left" aria-label="bottom-left"></button>
-              <button class="sz" data-pos="bottom-center" aria-label="bottom-center"></button>
-              <button class="sz" data-pos="bottom-right" aria-label="bottom-right"></button>
-              <div class="fp mp-obsidian" id="fp"><span class="mwave"><i></i><i></i><i></i><i></i></span><span class="mline"></span></div>
-              <div class="studio-tb"></div>
-            </div>
+        <div class="group-label" style="display:flex;justify-content:space-between;align-items:center">
+          <span data-i18n="lbl_pill_style"></span>
+          <button class="soft-btn" id="btn-preview-app" data-i18n="btn_preview_pill" style="padding:4px 12px;font-size:11.5px"></button>
+        </div>
+        <div class="capsule-grid" id="style-grid"></div>
+
+        <div class="group-label" data-i18n="lbl_position"></div>
+        <div class="group">
+          <div class="pos-grid" id="pos-grid">
+            <button class="pos-tile" data-pos="top-left"><span class="pos-mini pm-tl"><i></i></span><span data-i18n="pos_top_left"></span></button>
+            <button class="pos-tile" data-pos="top-center"><span class="pos-mini pm-tc"><i></i></span><span data-i18n="pos_top_center"></span></button>
+            <button class="pos-tile" data-pos="top-right"><span class="pos-mini pm-tr"><i></i></span><span data-i18n="pos_top_right"></span></button>
+            <button class="pos-tile" data-pos="bottom-left"><span class="pos-mini pm-bl"><i></i></span><span data-i18n="pos_bottom_left"></span></button>
+            <button class="pos-tile" data-pos="bottom-center"><span class="pos-mini pm-bc"><i></i></span><span data-i18n="pos_bottom_center"></span></button>
+            <button class="pos-tile" data-pos="bottom-right"><span class="pos-mini pm-br"><i></i></span><span data-i18n="pos_bottom_right"></span></button>
           </div>
-
-          <div class="studio-swatches" id="style-grid"></div>
-
-          <div class="studio-footer">
-            <div>
-              <span id="pos-label"></span>
-              <button class="link-reset" id="btn-reset-pos" style="display:none" data-i18n="pos_reset"></button>
-            </div>
-            <button class="soft-btn" id="btn-preview-app" data-i18n="btn_preview_pill"></button>
+          <div class="pos-bar-foot" id="pos-custom-bar" style="display:none">
+            <span data-i18n="pos_custom"></span>
+            <button class="link-reset" id="btn-reset-pos" data-i18n="pos_reset"></button>
           </div>
         </div>
       </section>
@@ -1233,40 +1176,13 @@ function applyThemeAndLang() {
 }
 
 function moveFlyingPill() {
-  const fp = document.getElementById("fp");
   const pos = state.settings.pill_position || "bottom-center";
-  const sid = state.settings.pill_style || "obsidian";
-  const st = STYLES.find(x => x.id === sid) || STYLES[0];
-
-  // Mirror exact selected capsule style inside the mini-monitor.
-  fp.className = `fp mp-${sid}`;
-  fp.innerHTML = (st.orb
-    ? `<span class="morb"></span>`
-    : `<span class="mwave"><i></i><i></i><i></i><i></i></span>`) + `<span class="mline"></span>`;
-
-  const col = pos.endsWith("left") ? "left" : pos.endsWith("right") ? "right" : "center";
-  const row = pos.startsWith("top") ? "top" : "bottom";
-  // Pixel-exact placement (matches snap dots with zero offset).
-  fp.style.left = { left: "14px", center: "calc(50% - 59px)", right: "calc(100% - 132px)" }[col];
-  fp.style.top = row === "top" ? "27px" : "calc(100% - 62px)";
-  document.querySelectorAll(".sz").forEach(z => z.classList.toggle("active-dot", z.dataset.pos === pos));
-
-  const posLbl = document.getElementById("pos-label");
-  const resetBtn = document.getElementById("btn-reset-pos");
-  if (posLbl) {
-    const keyMap = {
-      "top-left": "pos_top_left",
-      "top-center": "pos_top_center",
-      "top-right": "pos_top_right",
-      "bottom-left": "pos_bottom_left",
-      "bottom-center": "pos_bottom_center",
-      "bottom-right": "pos_bottom_right",
-      "custom": "pos_custom",
-    };
-    posLbl.textContent = t(keyMap[pos] || "pos_bottom_center");
-  }
-  if (resetBtn) {
-    resetBtn.style.display = pos === "custom" ? "inline-block" : "none";
+  document.querySelectorAll("#pos-grid .pos-tile").forEach(tile => {
+    tile.classList.toggle("active", tile.dataset.pos === pos);
+  });
+  const customBar = document.getElementById("pos-custom-bar");
+  if (customBar) {
+    customBar.style.display = pos === "custom" ? "flex" : "none";
   }
 }
 
@@ -1296,13 +1212,18 @@ function renderAll() {
   document.getElementById("ov-model").textContent = am ? am.label : s.model_file;
   renderRows(document.getElementById("ov-recent"), (state.history || []).slice(0, 4));
 
-  document.getElementById("style-grid").innerHTML = STYLES.map(st =>
-    `<button class="swatch-btn ${s.pill_style === st.id ? "active" : ""}" data-style="${st.id}">
-      <span class="swatch-dot sd-${st.id}"><i></i></span>
-      <span>${st.name}</span>
-    </button>`
-  ).join("");
-  document.querySelectorAll(".swatch-btn").forEach(el => {
+  document.getElementById("style-grid").innerHTML = STYLES.map(st => {
+    const ind = st.orb
+      ? `<span class="morb"></span>`
+      : `<span class="mwave"><i></i><i></i><i></i><i></i></span>`;
+    return `<button class="cap-card ${s.pill_style === st.id ? "active" : ""}" data-style="${st.id}">
+      <div class="cap-preview ${st.light ? "day" : ""}">
+        <div class="cap-pill mp-${st.id}">${ind}<span class="mline"></span></div>
+      </div>
+      <span class="cap-name">${st.name}</span>
+    </button>`;
+  }).join("");
+  document.querySelectorAll(".cap-card").forEach(el => {
     el.onclick = () => {
       sendPatch({ pill_style: el.dataset.style });
       renderAll();
@@ -1480,7 +1401,7 @@ document.querySelectorAll(".nav-btn").forEach(btn => {
   };
 });
 
-document.querySelectorAll(".sz").forEach(z => z.onclick = () => { sendPatch({ pill_position: z.dataset.pos }); moveFlyingPill(); });
+document.querySelectorAll("#pos-grid .pos-tile").forEach(z => z.onclick = () => { sendPatch({ pill_position: z.dataset.pos }); moveFlyingPill(); });
 document.querySelectorAll("#seg-theme button").forEach(b => b.onclick = () => { sendPatch({ theme: b.dataset.val }); renderAll(); });
 document.querySelectorAll("#seg-lang button").forEach(b => b.onclick = () => { sendPatch({ ui_lang: b.dataset.val }); renderAll(); });
 document.querySelectorAll("#seg-mode button").forEach(b => b.onclick = () => { sendPatch({ recording_mode: b.dataset.val }); renderAll(); });
