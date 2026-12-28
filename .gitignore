@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Model weights (downloaded locally, not committed)
+models/*.gz
+models/*.tzf
+models/*.onnx
+models/*.tpar
+models/*.bin
+!models/.gitkeep
+
+# Runtime user data & logs
+.tinyasr_data/
+*.log
+*.wav
+*.mp3
+*.m4a
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
