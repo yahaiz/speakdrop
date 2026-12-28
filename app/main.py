@@ -31,9 +31,8 @@ from app.hotkeys import GlobalHotkeyManager, format_hotkey_display
 from app.i18n import is_rtl, tr
 from app.injector import inject_text
 from app.server import LocalAssetServer
-from app.ui.history import HistoryDialog
+from app.ui.dashboard import DashboardWindow
 from app.ui.pill import FloatingPill
-from app.ui.settings import SettingsDialog
 from app.ui.tray import TrayController
 
 
@@ -47,8 +46,7 @@ class DictationController(QObject):
         self._state: str = "loading"  # loading, ready, listening, refining
         self._latest_text: str = ""
         self._cancelled: bool = False
-        self._settings_dlg: SettingsDialog | None = None
-        self._history_dlg: HistoryDialog | None = None
+        self._dashboard: DashboardWindow | None = None
 
         self._server = LocalAssetServer(ROOT_DIR)
         self._server.start()
@@ -65,6 +63,10 @@ class DictationController(QObject):
         self._tray.set_state("loading")
         self._tray.show()
         self._hotkeys.configure(self._settings.hotkey, self._settings.recording_mode)
+
+        # Open full Dashboard on normal launch (skip when started with --tray).
+        if "--tray" not in sys.argv:
+            self.show_dashboard(page=0)
 
         # Fallback timer in case final event is delayed
         self._finalize_timeout = QTimer(self)
@@ -127,6 +129,8 @@ class DictationController(QObject):
         if self._state != "listening":
             self._state = "ready"
             self._tray.set_state("ready", model_file.replace(".tzf", ""))
+            if self._dashboard is not None:
+                self._dashboard.update_engine_state("ready")
 
     def _on_engine_error(self, message: str) -> None:
         self._tray.set_state("error", "engine")
@@ -188,6 +192,8 @@ class DictationController(QObject):
         self._engine.stop_session()
         self._state = "ready"
         self._tray.set_state("ready", self._settings.model_file.replace(".tzf", ""))
+        if self._dashboard is not None:
+            self._dashboard.refresh_history()
         play_cue("cancel", self._settings.sound_cues)
         self._pill.show_state(
             "cancelled", tr(self._settings.ui_lang, "pill_cancelled"), auto_hide_ms=700
@@ -215,6 +221,8 @@ class DictationController(QObject):
         final = apply_text_polish(raw_text.strip(), self._settings)
         self._state = "ready"
         self._tray.set_state("ready", self._settings.model_file.replace(".tzf", ""))
+        if self._dashboard is not None:
+            self._dashboard.refresh_history()
 
         if not final:
             self._pill.show_state("cancelled", tr(lang, "pill_empty"), auto_hide_ms=900)
@@ -257,16 +265,35 @@ class DictationController(QObject):
         self._settings.pill_y = y
         save_settings(self._settings)
 
+    def show_dashboard(self, page: int | None = None) -> None:
+        if self._dashboard is None:
+            self._dashboard = DashboardWindow(self._settings, engine_state=self._state)
+            self._dashboard.settings_changed.connect(self._on_settings_saved)
+            self._dashboard.preview_pill_requested.connect(self.preview_pill)
+            self._dashboard.start_dictation_requested.connect(self._on_tray_toggle)
+        if page is not None:
+            self._dashboard._switch_page(page)
+        self._dashboard.show()
+        self._dashboard.raise_()
+        self._dashboard.activateWindow()
+
+    def preview_pill(self) -> None:
+        lang = self._settings.ui_lang
+        sample = (
+            "اگر یال a را به b وصل کنیم، گراف connected می‌شود."
+            if lang == "fa"
+            else "If we connect edge a to b, the graph becomes connected."
+        )
+        self._pill.show_state(
+            "listening",
+            tr(lang, "pill_listening"),
+            hint_text=tr(lang, "pill_hold_hint"),
+            preview_text=sample,
+            auto_hide_ms=2600,
+        )
+
     def show_settings(self) -> None:
-        if self._settings_dlg is not None and self._settings_dlg.isVisible():
-            self._settings_dlg.raise_()
-            self._settings_dlg.activateWindow()
-            return
-        dlg = SettingsDialog(self._settings)
-        dlg.settings_saved.connect(self._on_settings_saved)
-        self._settings_dlg = dlg
-        dlg.exec()
-        self._settings_dlg = None
+        self.show_dashboard(page=1)
 
     def _on_settings_saved(self, new_settings: Settings) -> None:
         prev_model = self._settings.model_file
@@ -278,14 +305,7 @@ class DictationController(QObject):
             self._engine.load_model(new_settings.model_file)
 
     def show_history(self) -> None:
-        if self._history_dlg is not None and self._history_dlg.isVisible():
-            self._history_dlg.raise_()
-            self._history_dlg.activateWindow()
-            return
-        dlg = HistoryDialog(self._settings)
-        self._history_dlg = dlg
-        dlg.exec()
-        self._history_dlg = None
+        self.show_dashboard(page=3)
 
     def quit(self) -> None:
         self._hotkeys.stop()

@@ -24,9 +24,11 @@ A minimal, modern Windows voice dictation app powered locally by Telegram's open
 
 ## Screenshots
 
-| Persian (RTL) — Dark Theme | English (LTR) — Light Theme |
+| Appearance Dashboard — Persian (RTL, Dark) | Appearance Dashboard — English (LTR, Light) |
 | :---: | :---: |
-| ![Settings Dialog Persian Dark](docs/assets/settings-fa-dark.png) | ![Settings Dialog English Light](docs/assets/settings-en-light.png) |
+| ![Appearance Dashboard Persian Dark](docs/assets/dashboard-appearance-fa.png) | ![Appearance Dashboard English Light](docs/assets/dashboard-appearance-en-light.png) |
+
+![Dictation and Audio Settings Persian Dark](docs/assets/dashboard-dictation-fa.png)
 
 ---
 
@@ -69,13 +71,19 @@ curl.exe -sSL -o models/fa.tzf.gz https://raw.githubusercontent.com/dkaraush/tin
 
 ## Usage
 
-Launch the desktop app directly:
+Launch the desktop app directly (opens the full Dashboard and runs in the system tray when closed):
 
 ```bash
 python app/main.py
 ```
 
-Or double-click `start_app.bat` to start silently in the system tray.
+Or install **Desktop** and **Start Menu** shortcuts with the custom app icon:
+
+```bash
+python install_shortcuts.py
+```
+
+(On Windows, you can also double-click `setup_shortcuts.bat` once, or `start_app.bat` to launch directly. Pass `--tray` to start silently in the system tray.)
 
 ### Default Controls
 
