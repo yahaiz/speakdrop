@@ -66,7 +66,7 @@ def find_model(model_file: str) -> dict[str, Any]:
 
 @dataclass
 class Settings:
-    hotkey: str = "alt+space"
+    hotkey: str = "ctrl+space"
     recording_mode: str = "hold"  # "hold" (Hold-to-Talk) or "toggle"
     model_file: str = "en-fa.tzf"
     lang: str = "fa"

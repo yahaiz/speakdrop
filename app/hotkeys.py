@@ -29,18 +29,18 @@ class GlobalHotkeyManager(QObject):
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
-        self._hotkey = "alt+space"
+        self._hotkey = "ctrl+space"
         self._mode = "hold"  # "hold" or "toggle"
         self._hook_handle = None
         self._esc_handle = None
         self._active = False
         self._lock = threading.Lock()
-        self._modifiers: list[str] = ["alt"]
+        self._modifiers: list[str] = ["ctrl"]
         self._trigger = "space"
 
     def configure(self, hotkey: str, mode: str) -> None:
         self.stop()
-        self._hotkey = hotkey.strip().lower() or "alt+space"
+        self._hotkey = hotkey.strip().lower() or "ctrl+space"
         self._mode = "toggle" if mode == "toggle" else "hold"
         self._modifiers, self._trigger = _parse_hotkey(self._hotkey)
         self.start()

@@ -12,7 +12,7 @@ from app.i18n import STRINGS, UI_LANGUAGES, is_rtl, tr
 class TestConfig(unittest.TestCase):
     def test_defaults(self) -> None:
         s = Settings()
-        self.assertEqual(s.hotkey, "alt+space")
+        self.assertEqual(s.hotkey, "ctrl+space")
         self.assertEqual(s.recording_mode, "hold")
         self.assertEqual(s.model_file, "en-fa.tzf")
         self.assertEqual(s.lang, "fa")

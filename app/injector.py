@@ -140,15 +140,12 @@ def _release_modifiers() -> None:
     _send_inputs(events)
 
 
-def _wait_for_alt_release(timeout_s: float = 0.45) -> None:
+def _wait_for_modifiers_release(timeout_s: float = 0.5) -> None:
+    """Wait briefly until Alt/Ctrl/Win are physically released after Hold-to-Talk."""
     deadline = time.monotonic() + timeout_s
+    watched = (VK_MENU, VK_LMENU, VK_RMENU, VK_CONTROL, VK_LCONTROL, VK_RCONTROL, VK_LWIN, VK_RWIN)
     while time.monotonic() < deadline:
-        alt_down = (
-            (_user32.GetAsyncKeyState(VK_MENU) & 0x8000)
-            or (_user32.GetAsyncKeyState(VK_LMENU) & 0x8000)
-            or (_user32.GetAsyncKeyState(VK_RMENU) & 0x8000)
-        )
-        if not alt_down:
+        if not any(_user32.GetAsyncKeyState(vk) & 0x8000 for vk in watched):
             return
         time.sleep(0.02)
 
@@ -197,9 +194,9 @@ def inject_text(
         except Exception:
             return "failed"
 
-    _wait_for_alt_release(0.45)
+    _wait_for_modifiers_release(0.5)
     _release_modifiers()
-    time.sleep(0.025)
+    time.sleep(0.03)
 
     events = _build_unicode_events(text)
     if not events:

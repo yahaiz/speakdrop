@@ -11,7 +11,7 @@ A minimal, modern Windows voice dictation app powered locally by Telegram's open
 ## Features
 
 - **Completely local and private**: Runs quantized INT4 TinyASR models inside a hidden multi-threaded `QWebEngineView` over `127.0.0.1`. Audio never leaves your machine.
-- **Global dictation anywhere**: Works in browsers, messaging apps, editors, office suites, and terminals using a customizable global hotkey (default: `Alt + Space`).
+- **Global dictation anywhere**: Works in browsers, messaging apps, editors, office suites, and terminals using a customizable global hotkey (default: `Ctrl + Space`).
 - **Hold-to-Talk and Toggle modes**: Hold the shortcut to speak and release to insert (default), or switch to toggle mode in Settings. Press `Esc` at any time to cancel.
 - **Minimal animated Floating Pill HUD**: Frameless, focus-safe capsule with a live audio-reactive waveform, streaming text preview, refining shimmer, animated completion badge, and drag-to-reposition support.
 - **Automatic text insertion**: Copies the final transcript and simulates `Ctrl + V` into the active window, with optional clipboard restoration.
@@ -81,7 +81,7 @@ Or double-click `start_app.bat` to start silently in the system tray.
 
 | Action | Default |
 | :--- | :--- |
-| Dictate (Hold-to-Talk) | Hold `Alt + Space`, release to finish |
+| Dictate (Hold-to-Talk) | Hold `Ctrl + Space`, release to finish |
 | Cancel active recording | `Esc` |
 | Switch model or UI language | Right-click system tray icon |
 | Open settings | Double-click tray icon or right-click -> Settings |
