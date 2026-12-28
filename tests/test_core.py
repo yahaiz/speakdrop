@@ -1,0 +1,56 @@
+"""Core unit tests for TinyASR Desktop."""
+
+from __future__ import annotations
+
+import unittest
+
+from app.config import Settings, apply_text_polish, find_model
+from app.hotkeys import format_hotkey_display
+from app.i18n import STRINGS, UI_LANGUAGES, is_rtl, tr
+
+
+class TestConfig(unittest.TestCase):
+    def test_defaults(self) -> None:
+        s = Settings()
+        self.assertEqual(s.hotkey, "alt+space")
+        self.assertEqual(s.recording_mode, "hold")
+        self.assertEqual(s.model_file, "en-fa.tzf")
+        self.assertEqual(s.lang, "fa")
+
+    def test_text_polish_disabled_by_default(self) -> None:
+        s = Settings()
+        text = "اگر یال ای را به بی وصل کنیم"
+        self.assertEqual(apply_text_polish(text, s), text)
+
+    def test_text_polish_enabled(self) -> None:
+        s = Settings(polish_enabled=True)
+        text = "اگر یال ای را به بی وصل کنیم"
+        self.assertEqual(apply_text_polish(text, s), "اگر یال a را به b وصل کنیم")
+
+    def test_find_model_fallback(self) -> None:
+        self.assertEqual(find_model("en-fa.tzf")["id"], "en-fa")
+        self.assertEqual(find_model("fa.tzf")["id"], "fa")
+        self.assertEqual(find_model("missing.tzf")["id"], "en-fa")
+
+
+class TestI18nAndHotkeys(unittest.TestCase):
+    def test_all_ui_languages_have_keys(self) -> None:
+        base_keys = set(STRINGS["en"].keys())
+        for code in UI_LANGUAGES:
+            self.assertIn(code, STRINGS)
+            self.assertEqual(set(STRINGS[code].keys()), base_keys, f"Mismatch in {code}")
+
+    def test_rtl_detection(self) -> None:
+        self.assertTrue(is_rtl("fa"))
+        self.assertTrue(is_rtl("ar"))
+        self.assertFalse(is_rtl("en"))
+        self.assertFalse(is_rtl("ru"))
+        self.assertFalse(is_rtl("de"))
+
+    def test_tr_format(self) -> None:
+        self.assertIn("Alt + Space", tr("en", "pill_hold_hint", hotkey="Alt + Space"))
+        self.assertEqual(format_hotkey_display("alt+space"), "Alt + Space")
+
+
+if __name__ == "__main__":
+    unittest.main()
