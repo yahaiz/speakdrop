@@ -798,10 +798,8 @@
           </div>
         </div>
 
-        <div class="group-label" style="display:flex;justify-content:space-between;align-items:center">
-          <span data-i18n="polish_rules_lbl"></span>
-          <button class="soft-btn" id="btn-add-preset" data-i18n="polish_preset_btn" style="padding:3px 10px;font-size:11px"></button>
-        </div>
+        <div class="group-label" data-i18n="polish_rules_lbl"></div>
+        <div style="font-size:11.5px;color:var(--muted);padding:0 6px 8px;margin-top:-4px" data-i18n="polish_whole_help"></div>
         <div class="group" id="rules-list"></div>
 
         <div class="group-label" data-i18n="polish_test_lbl"></div>
@@ -823,13 +821,6 @@ const COPY_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const CHECK_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
 const ARROW_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`;
 const TRASH_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`;
-
-const MATH_PRESET = [
-  { from: "یال ای", to: "یال a", enabled: true, whole_word: false },
-  { from: "یال بی", to: "یال b", enabled: true, whole_word: false },
-  { from: "به ای وصل", to: "به a وصل", enabled: true, whole_word: false },
-  { from: "به بی وصل", to: "به b وصل", enabled: true, whole_word: false },
-];
 
 const I18N = {
   fa: {
@@ -856,23 +847,22 @@ const I18N = {
     history_sub: "آخرین متن‌های تبدیل‌شده روی این دستگاه",
     history_search: "جستجو...", history_clear: "پاک کردن همه",
     history_empty: "هنوز متنی ثبت نشده است.", copied: "کپی شد", saved: "ذخیره شد",
-    polish_sub: "اصلاح خودکار عبارت‌ها و حروف انگلیسی/ریاضی پس از تبدیل صوت",
+    polish_sub: "اصلاح خودکار عبارت‌ها و کلمات پرتکرار پس از تبدیل صوت",
     polish_status_lbl: "وضعیت",
     chk_polish: "فعال‌سازی اصلاح متن",
     polish_toggle_sub: "تغییرات بلافاصله و خودکار ذخیره می‌شوند",
     polish_add_lbl: "افزودن قانون جدید",
-    polish_from_ph: "عبارت اشتباه (مثلاً یال ای)",
-    polish_to_ph: "جایگزین شود با (مثلاً یال a)",
+    polish_from_ph: "عبارت اشتباه (مثلاً میخوام)",
+    polish_to_ph: "جایگزین شود با (مثلاً می‌خوام)",
     polish_add_btn: "افزودن",
     polish_rules_lbl: "قوانین فعال",
-    polish_preset_btn: "+ نمونه‌ی ریاضی و گراف",
     polish_empty: "هنوز قانونی اضافه نشده است.",
     polish_whole: "کلمه‌ی کامل",
+    polish_whole_help: "کلمه‌ی کامل: وقتی روشن باشد فقط کلمه‌ی مستقل عوض می‌شود تا داخل کلمه‌های دیگر خراب نشود (مثلاً «ای» در «ایران» تغییر نمی‌کند).",
     polish_test_lbl: "آزمایش زنده",
     polish_test_ph: "یک جمله‌ی آزمایشی بنویسید...",
     polish_test_empty: "نتیجه‌ی اصلاح‌شده اینجا نمایش داده می‌شود.",
     polish_added: "قانون اضافه شد",
-    polish_preset_added: "قوانین نمونه اضافه شدند",
   },
   en: {
     dir: "ltr",
@@ -898,23 +888,22 @@ const I18N = {
     history_sub: "Recent local transcripts",
     history_search: "Search...", history_clear: "Clear all",
     history_empty: "No transcriptions yet.", copied: "Copied", saved: "Saved",
-    polish_sub: "Automatically refine phrases and English/math terms after dictation",
+    polish_sub: "Automatically replace common words or phrases after dictation",
     polish_status_lbl: "Status",
     chk_polish: "Enable text polish",
     polish_toggle_sub: "All changes are saved automatically",
     polish_add_lbl: "Add rule",
-    polish_from_ph: "Find phrase (e.g. edge ay)",
-    polish_to_ph: "Replace with (e.g. edge a)",
+    polish_from_ph: "Find phrase (e.g. gonna)",
+    polish_to_ph: "Replace with (e.g. going to)",
     polish_add_btn: "Add",
     polish_rules_lbl: "Rules",
-    polish_preset_btn: "+ Math & Graph preset",
     polish_empty: "No rules added yet.",
     polish_whole: "Whole word",
+    polish_whole_help: "Whole word: when enabled, only standalone words are replaced so partial matches inside longer words stay untouched.",
     polish_test_lbl: "Live test",
     polish_test_ph: "Type a sample sentence...",
     polish_test_empty: "Transformed output appears here.",
     polish_added: "Rule added",
-    polish_preset_added: "Preset rules added",
   },
 };
 
@@ -1075,7 +1064,6 @@ function renderPolishRules() {
   if (!list.length) {
     box.innerHTML = `<div class="polish-empty">
       <span>${t("polish_empty")}</span>
-      <button class="soft-btn" onclick="applyMathPreset()">${t("polish_preset_btn")}</button>
     </div>`;
     return;
   }
@@ -1089,7 +1077,7 @@ function renderPolishRules() {
         <span class="rule-dst">${esc(r.to)}</span>
       </div>
       <div class="rule-actions">
-        <button class="word-chip ${whole ? "active" : ""}" onclick="toggleRuleWhole(${i})">${t("polish_whole")}</button>
+        <button class="word-chip ${whole ? "active" : ""}" title="${esc(t("polish_whole_help"))}" onclick="toggleRuleWhole(${i})">${t("polish_whole")}</button>
         <button class="switch ${enabled ? "on" : ""}" onclick="toggleRuleEnabled(${i})"></button>
         <button class="icon-btn trash-btn" onclick="deleteRule(${i})" title="Delete">${TRASH_ICON}</button>
       </div>
@@ -1172,19 +1160,6 @@ function deleteRule(i) {
   renderPolishPreview();
 }
 
-function applyMathPreset() {
-  const existing = new Set((state.settings.polish_rules || []).map(r => r.from));
-  const merged = [...(state.settings.polish_rules || [])];
-  for (const r of MATH_PRESET) {
-    if (!existing.has(r.from)) merged.push({ ...r });
-  }
-  sendPatch({ polish_rules: merged, polish_enabled: true });
-  document.getElementById("sw-polish").classList.add("on");
-  renderPolishRules();
-  renderPolishPreview();
-  toast(t("polish_preset_added"));
-}
-
 function renderHistory() {
   const q = (document.getElementById("history-search").value || "").trim().toLowerCase();
   const list = (state.history || []).filter(it => !q || String(it.text || "").toLowerCase().includes(q));
@@ -1219,7 +1194,6 @@ document.getElementById("btn-preview").onclick = () => bridge?.previewPill();
 document.getElementById("btn-clear-history").onclick = () => { bridge?.clearHistory(); state.history = []; renderAll(); };
 document.getElementById("history-search").oninput = renderHistory;
 document.getElementById("btn-add-rule").onclick = addRule;
-document.getElementById("btn-add-preset").onclick = applyMathPreset;
 document.getElementById("rule-from").addEventListener("keydown", ev => { if (ev.key === "Enter") addRule(); });
 document.getElementById("rule-to").addEventListener("keydown", ev => { if (ev.key === "Enter") addRule(); });
 document.getElementById("polish-test-input").oninput = renderPolishPreview;

@@ -46,15 +46,6 @@ AVAILABLE_MODELS: list[dict[str, Any]] = [
     },
 ]
 
-POLISH_PRESETS: dict[str, list[dict[str, Any]]] = {
-    "math_graph": [
-        {"from": "یال ای", "to": "یال a", "enabled": True, "whole_word": False},
-        {"from": "یال بی", "to": "یال b", "enabled": True, "whole_word": False},
-        {"from": "به ای وصل", "to": "به a وصل", "enabled": True, "whole_word": False},
-        {"from": "به بی وصل", "to": "به b وصل", "enabled": True, "whole_word": False},
-    ],
-}
-
 DEFAULT_POLISH_RULES: list[dict[str, Any]] = []
 
 
