@@ -301,10 +301,10 @@ class FloatingPill(QWidget):
             self._width.target = float(max(PILL_MIN_W, min(PILL_MAX_W, max(440.0, content_w))))
             self._height.target = float(PILL_EXPANDED_H)
         elif self._style.id == "island":
-            # Authentic compact Apple Dynamic Island proportions.
-            island_w = 24.0 + 34.0 + 8.0 + status_w + 46.0
-            self._width.target = float(max(206.0, min(360.0, island_w)))
-            self._height.target = 42.0
+            # Balanced, generous Apple Dynamic Island proportions.
+            island_w = 22.0 + 28.0 + 14.0 + status_w + 22.0 + 26.0 + 22.0
+            self._width.target = float(max(248.0, min(380.0, island_w)))
+            self._height.target = 44.0
         else:
             self._width.target = float(max(PILL_MIN_W, min(PILL_MAX_W, content_w)))
             self._height.target = float(PILL_COMPACT_H)
@@ -489,18 +489,13 @@ class FloatingPill(QWidget):
         radius = h / 2.0 if s.full_radius and h < 62.0 else (30.0 if s.id == "island" else min(26.0, h / 2.0))
         rect = QRectF(x0, y0, w, h)
 
-        # Soft layered shadow strictly inside rounded geometry
-        shadow_lift = 1.0 + (0.18 if self._state == "listening" and m.shimmer_mode == "minimal" else 0.0)
-        for spread, alpha in ((9, 0.14), (5, 0.23), (2, 0.34)):
-            scol = QColor(c["shadow"])
-            scol.setAlpha(int(c["shadow"].alpha() * alpha * shadow_lift))
+        # Shadow removed for crisp, clean edge on all capsules.
+        if not s.is_dark:
+            # Whisper-soft 1px outer separation only for light pills on bright wallpapers.
+            scol = QColor(15, 23, 42, 18)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(scol)
-            painter.drawRoundedRect(
-                rect.adjusted(-spread, -spread + 2, spread, spread + 4),
-                radius + spread,
-                radius + spread,
-            )
+            painter.drawRoundedRect(rect.adjusted(-1, -1, 1, 2), radius + 1, radius + 1)
 
         # Capsule fill (solid or vertical metallic gradient)
         if s.bg_bottom is not None and self._style_mix > 0.6:
@@ -555,15 +550,16 @@ class FloatingPill(QWidget):
         # Content row geometry
         is_expanded = h > (PILL_COMPACT_H + 10)
         top_center_y = y0 + (26.0 if is_expanded else h / 2.0)
-        icon_x = x0 + (w - 46.0 if self._rtl else 20.0)
+        icon_x = x0 + (w - 44.0 if self._rtl else 20.0)
         self._draw_indicator(painter, icon_x, top_center_y, c)
 
         status_w = self._measure_status_width() + 10.0
+        gap_from_edge = 56.0 if s.use_orb else 74.0
         if self._rtl:
-            text_rect = QRectF(x0 + w - 74.0 - status_w, top_center_y - 14, status_w, 28)
+            text_rect = QRectF(x0 + w - gap_from_edge - status_w, top_center_y - 14, status_w, 28)
             align = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
         else:
-            text_rect = QRectF(x0 + 62.0, top_center_y - 14, status_w, 28)
+            text_rect = QRectF(x0 + (gap_from_edge - 4.0), top_center_y - 14, status_w, 28)
             align = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
 
         painter.setFont(ui_font(10, QFont.Weight.DemiBold))
@@ -571,22 +567,17 @@ class FloatingPill(QWidget):
         label = ("\u202b" + self._status_text + "\u202c") if self._rtl else self._status_text
         painter.drawText(text_rect, align, label)
 
-        # Authentic Dynamic Island: subtle 5-bar micro-waveform on opposite edge instead of a text chip
-        if s.id == "island" and self._state == "listening" and not is_expanded:
-            micro_colors = (
-                QColor(103, 232, 249),
-                QColor(99, 102, 241),
-                QColor(168, 85, 247),
-                QColor(99, 102, 241),
-                QColor(52, 211, 153),
-            )
-            mbw, mgap = 2.2, 2.2
-            mx = x0 + 18.0 if self._rtl else x0 + w - (5 * mbw + 4 * mgap) - 18.0
+        # Authentic Dynamic Island: crisp, subtle 4-bar equalizer on opposite edge (compact & expanded)
+        if s.id == "island" and self._state == "listening":
+            mbw, mgap = 2.4, 3.0
+            mx = x0 + 22.0 if self._rtl else x0 + w - (4 * mbw + 3 * mgap) - 22.0
             painter.setPen(Qt.PenStyle.NoPen)
-            for i in range(5):
+            for i in range(4):
                 val = self._bars[i + 2]
-                bh = max(4.0, val * 15.0)
-                painter.setBrush(micro_colors[i])
+                bh = max(4.0, val * 14.0)
+                bar_col = QColor(103, 232, 249) if i % 2 == 0 else QColor(167, 139, 250)
+                bar_col.setAlpha(210)
+                painter.setBrush(bar_col)
                 painter.drawRoundedRect(
                     QRectF(mx + i * (mbw + mgap), top_center_y - bh / 2.0, mbw, bh),
                     mbw / 2.0,
