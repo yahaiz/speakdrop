@@ -58,6 +58,7 @@ class _DashboardBridge(QObject):
     state_requested = Signal()
     settings_patched = Signal(dict)
     preview_requested = Signal()
+    preview_sound_requested = Signal(str)
     start_requested = Signal()
     history_cleared = Signal()
 
@@ -77,6 +78,10 @@ class _DashboardBridge(QObject):
     @Slot()
     def previewPill(self) -> None:  # noqa: N802
         self.preview_requested.emit()
+
+    @Slot(str)
+    def previewSound(self, kind: str) -> None:  # noqa: N802
+        self.preview_sound_requested.emit(kind or "start")
 
     @Slot()
     def startDictation(self) -> None:  # noqa: N802
@@ -98,6 +103,7 @@ class WebDashboardWindow(QWebEngineView):
 
     settings_changed = Signal(object)  # Settings
     preview_pill_requested = Signal()
+    preview_sound_requested = Signal(str)
     start_dictation_requested = Signal()
 
     def __init__(self, dashboard_url: str, settings: Settings, engine_state: str = "ready", parent=None) -> None:  # noqa: ANN001
@@ -114,6 +120,7 @@ class WebDashboardWindow(QWebEngineView):
         self._bridge.state_requested.connect(self.push_state)
         self._bridge.settings_patched.connect(self._on_patch)
         self._bridge.preview_requested.connect(self.preview_pill_requested.emit)
+        self._bridge.preview_sound_requested.connect(self.preview_sound_requested.emit)
         self._bridge.start_requested.connect(self.start_dictation_requested.emit)
         self._bridge.history_cleared.connect(self.push_state)
         self._channel.registerObject("dashboard", self._bridge)

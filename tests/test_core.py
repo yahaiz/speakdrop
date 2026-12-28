@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import unittest
 
+from app.audio import SAMPLE_RATE, SOUND_PACKS, _build_cue_wav
 from app.config import Settings, apply_text_polish, find_model
 from app.hotkeys import format_hotkey_display
 from app.i18n import STRINGS, UI_LANGUAGES, is_rtl, tr
@@ -18,6 +19,9 @@ class TestConfig(unittest.TestCase):
         self.assertEqual(s.recording_mode, "hold")
         self.assertEqual(s.model_file, "en-fa.tzf")
         self.assertEqual(s.lang, "fa")
+        self.assertFalse(s.sound_cues)
+        self.assertEqual(s.sound_pack, "bubble")
+        self.assertEqual(s.sound_volume, 45)
 
     def test_text_polish_disabled_by_default(self) -> None:
         s = Settings()
@@ -105,6 +109,21 @@ class TestMotionEngine(unittest.TestCase):
             for _ in range(steps):
                 s.step(dt, 220.0, 24.0)
             self.assertAlmostEqual(s.value, 100.0, delta=0.8)
+
+
+class TestSoundEngine(unittest.TestCase):
+    def test_all_packs_generate_valid_stereo_wav(self) -> None:
+        import io
+        import wave
+
+        for pack in SOUND_PACKS:
+            for kind in ("start", "done", "cancel"):
+                wav_bytes = _build_cue_wav(pack, kind, 0.45)
+                with wave.open(io.BytesIO(wav_bytes), "rb") as wf:
+                    self.assertEqual(wf.getnchannels(), 2)
+                    self.assertEqual(wf.getsampwidth(), 2)
+                    self.assertEqual(wf.getframerate(), SAMPLE_RATE)
+                    self.assertGreater(wf.getnframes(), 100)
 
 
 if __name__ == "__main__":

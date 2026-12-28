@@ -1,4 +1,4 @@
-"""Microphone capture (16 kHz mono float32) with live RMS metering and soft sound cues."""
+"""Microphone capture (16 kHz mono float32) and stereo procedural micro-earcons."""
 
 from __future__ import annotations
 
@@ -6,7 +6,6 @@ import io
 import threading
 import wave
 import winsound
-from collections.abc import Callable
 
 import numpy as np
 import sounddevice as sd
@@ -14,56 +13,145 @@ from PySide6.QtCore import QObject, Signal
 
 TARGET_RATE = 16000
 CHUNK_SAMPLES = 640  # 40 ms at 16 kHz
-_CUE_CACHE: dict[str, bytes] = {}
+SAMPLE_RATE = 44100
+SOUND_PACKS = ("bubble", "wood", "glass", "click")
+_CUE_CACHE: dict[tuple[str, str, int], bytes] = {}
 
 
-def _synth_chime_wav(notes: list[tuple[float, float, float]], rate: int = 44100) -> bytes:
-    """Synthesize a soft, warm sine-wave chime into an in-memory 16-bit WAV.
+def _one_pole_lowpass(sig: np.ndarray, cutoff_hz: float, rate: int = SAMPLE_RATE) -> np.ndarray:
+    """Gentle one-pole low-pass filter to roll off harsh high frequencies."""
+    dt = 1.0 / rate
+    rc = 1.0 / (2.0 * np.pi * max(40.0, cutoff_hz))
+    alpha = dt / (rc + dt)
+    out = np.empty_like(sig)
+    prev = 0.0
+    for i in range(sig.size):
+        prev += alpha * (float(sig[i]) - prev)
+        out[i] = prev
+    return out
 
-    Each note tuple is (frequency_hz, start_sec, duration_sec).
-    """
-    total_sec = max(start + dur for _, start, dur in notes) + 0.04
-    t_all = np.linspace(0.0, total_sec, int(rate * total_sec), endpoint=False, dtype=np.float32)
-    mix = np.zeros_like(t_all)
 
-    for freq, start, dur in notes:
-        i0 = int(start * rate)
-        n = int(dur * rate)
-        t = np.arange(n, dtype=np.float32) / rate
-        # Soft attack (8ms) and smooth exponential decay (no clicks).
-        attack = np.minimum(1.0, t / 0.008)
-        decay = np.exp(-t * (5.2 / max(0.05, dur)))
-        env = attack * decay
-        tone = np.sin(2.0 * np.pi * freq * t) + 0.16 * np.sin(2.0 * np.pi * (freq * 2.0) * t)
-        mix[i0 : i0 + n] += tone * env
+def _synth_voice(
+    f_start: float,
+    f_end: float,
+    dur: float,
+    overtone: float = 0.0,
+    attack_s: float = 0.005,
+    decay_k: float = 8.0,
+    rate: int = SAMPLE_RATE,
+) -> np.ndarray:
+    """Generate a smooth pitch-bent voice with damped harmonic warmth."""
+    n = max(1, int(rate * dur))
+    t = np.arange(n, dtype=np.float32) / rate
+    # Smooth exponential pitch glide
+    k = min(1.0, 1.0)
+    frac = 1.0 - np.exp(-t / max(0.012, dur * 0.35))
+    freqs = f_start + (f_end - f_start) * frac
+    phase = 2.0 * np.pi * np.cumsum(freqs) / rate
+    attack = np.minimum(1.0, t / max(0.001, attack_s))
+    env = attack * np.exp(-t * decay_k)
+    sig = np.sin(phase) * env
+    if overtone > 0.0:
+        sig += np.sin(phase * 2.0) * overtone * (attack * np.exp(-t * decay_k * 2.1))
+    return sig.astype(np.float32)
 
-    # Keep volume gentle and pleasant.
-    peak = float(np.max(np.abs(mix)) + 1e-9)
-    samples = np.clip((mix / peak) * 0.22, -1.0, 1.0)
-    pcm = (samples * 32767.0).astype(np.int16)
+
+def _to_stereo_wav(mono: np.ndarray, cutoff_hz: float, volume: float, tail_ms: float = 15.0) -> bytes:
+    """Filter mono signal, add subtle stereo room width, normalize, and encode WAV."""
+    filtered = _one_pole_lowpass(mono, cutoff_hz)
+    delay_l = int(SAMPLE_RATE * (tail_ms / 1000.0))
+    delay_r = int(SAMPLE_RATE * ((tail_ms + 5.0) / 1000.0))
+    pad = delay_r + 128
+
+    left = np.zeros(filtered.size + pad, dtype=np.float32)
+    right = np.zeros(filtered.size + pad, dtype=np.float32)
+    left[: filtered.size] += filtered
+    right[: filtered.size] += filtered
+    # Soft decorrelated micro-reflection (-19 dB)
+    left[delay_l : delay_l + filtered.size] += filtered * 0.11
+    right[delay_r : delay_r + filtered.size] += filtered * 0.10
+
+    peak = float(max(np.max(np.abs(left)), np.max(np.abs(right)), 1e-9))
+    gain = min(0.32, max(0.0, volume) * 0.30)
+    left = np.clip((left / peak) * gain, -1.0, 1.0)
+    right = np.clip((right / peak) * gain, -1.0, 1.0)
+
+    stereo = np.column_stack((left, right)).reshape(-1)
+    pcm = (stereo * 32767.0).astype(np.int16)
 
     buf = io.BytesIO()
     with wave.open(buf, "wb") as wf:
-        wf.setnchannels(1)
+        wf.setnchannels(2)
         wf.setsampwidth(2)
-        wf.setframerate(rate)
+        wf.setframerate(SAMPLE_RATE)
         wf.writeframes(pcm.tobytes())
     return buf.getvalue()
 
 
-def _get_cue_wav(kind: str) -> bytes | None:
-    if kind in _CUE_CACHE:
-        return _CUE_CACHE[kind]
-    presets = {
-        "start": [(523.25, 0.0, 0.14), (659.25, 0.045, 0.16)],   # Soft C5 -> E5
-        "done": [(783.99, 0.0, 0.16), (1046.50, 0.05, 0.22)],   # Gentle G5 -> C6
-        "cancel": [(493.88, 0.0, 0.11), (392.00, 0.045, 0.14)], # Muted B4 -> G4
-    }
-    notes = presets.get(kind)
-    if not notes:
-        return None
-    wav_bytes = _synth_chime_wav(notes)
-    _CUE_CACHE[kind] = wav_bytes
+def _mix_at(base: np.ndarray, voice: np.ndarray, offset_s: float) -> np.ndarray:
+    i0 = int(offset_s * SAMPLE_RATE)
+    end = i0 + voice.size
+    if end > base.size:
+        grown = np.zeros(end, dtype=np.float32)
+        grown[: base.size] = base
+        base = grown
+    base[i0:end] += voice
+    return base
+
+
+def _build_cue_wav(pack: str, kind: str, volume: float) -> bytes:
+    pack = pack if pack in SOUND_PACKS else "bubble"
+    vol_bucket = int(round(max(0.0, min(1.0, volume)) * 20)) * 5  # cache at 5% steps
+    key = (pack, kind, vol_bucket)
+    if key in _CUE_CACHE:
+        return _CUE_CACHE[key]
+
+    mix = np.zeros(1, dtype=np.float32)
+    cutoff = 2400.0
+    tail_ms = 14.0
+
+    if pack == "bubble":
+        cutoff, tail_ms = 2100.0, 16.0
+        if kind == "start":
+            mix = _mix_at(mix, _synth_voice(300, 520, 0.085, overtone=0.06, attack_s=0.006, decay_k=22.0), 0.0)
+        elif kind == "done":
+            mix = _mix_at(mix, _synth_voice(460, 620, 0.09, overtone=0.08, attack_s=0.005, decay_k=20.0), 0.0)
+            mix = _mix_at(mix, _synth_voice(620, 740, 0.11, overtone=0.05, attack_s=0.005, decay_k=18.0), 0.045)
+        else:
+            mix = _mix_at(mix, _synth_voice(420, 270, 0.075, overtone=0.04, attack_s=0.005, decay_k=26.0), 0.0)
+
+    elif pack == "wood":
+        cutoff, tail_ms = 1450.0, 13.0
+        if kind == "start":
+            mix = _mix_at(mix, _synth_voice(310, 290, 0.095, overtone=0.14, attack_s=0.002, decay_k=28.0), 0.0)
+        elif kind == "done":
+            mix = _mix_at(mix, _synth_voice(330, 315, 0.085, overtone=0.12, attack_s=0.002, decay_k=30.0), 0.0)
+            mix = _mix_at(mix, _synth_voice(440, 420, 0.115, overtone=0.10, attack_s=0.002, decay_k=24.0), 0.055)
+        else:
+            mix = _mix_at(mix, _synth_voice(260, 210, 0.09, overtone=0.12, attack_s=0.002, decay_k=30.0), 0.0)
+
+    elif pack == "glass":
+        cutoff, tail_ms = 3200.0, 20.0
+        if kind == "start":
+            mix = _mix_at(mix, _synth_voice(660, 680, 0.18, overtone=0.18, attack_s=0.004, decay_k=12.0), 0.0)
+        elif kind == "done":
+            mix = _mix_at(mix, _synth_voice(740, 745, 0.17, overtone=0.14, attack_s=0.004, decay_k=13.0), 0.0)
+            mix = _mix_at(mix, _synth_voice(987, 992, 0.24, overtone=0.12, attack_s=0.004, decay_k=10.0), 0.055)
+        else:
+            mix = _mix_at(mix, _synth_voice(520, 470, 0.14, overtone=0.10, attack_s=0.004, decay_k=16.0), 0.0)
+
+    else:  # "click"
+        cutoff, tail_ms = 1900.0, 8.0
+        if kind == "start":
+            mix = _mix_at(mix, _synth_voice(580, 400, 0.024, overtone=0.15, attack_s=0.001, decay_k=85.0), 0.0)
+        elif kind == "done":
+            mix = _mix_at(mix, _synth_voice(720, 520, 0.022, overtone=0.12, attack_s=0.001, decay_k=90.0), 0.0)
+            mix = _mix_at(mix, _synth_voice(900, 680, 0.024, overtone=0.10, attack_s=0.001, decay_k=85.0), 0.032)
+        else:
+            mix = _mix_at(mix, _synth_voice(400, 250, 0.022, overtone=0.12, attack_s=0.001, decay_k=90.0), 0.0)
+
+    wav_bytes = _to_stereo_wav(mix, cutoff_hz=cutoff, volume=vol_bucket / 100.0, tail_ms=tail_ms)
+    _CUE_CACHE[key] = wav_bytes
     return wav_bytes
 
 
@@ -80,13 +168,11 @@ def list_input_devices() -> list[tuple[int, str]]:
     return devices
 
 
-def play_cue(kind: str, enabled: bool = True) -> None:
-    """Play a gentle, non-blocking synthesized chime."""
-    if not enabled:
+def play_cue(kind: str, enabled: bool = False, pack: str = "bubble", volume: float = 0.45) -> None:
+    """Play a gentle, non-blocking stereo micro-earcon."""
+    if not enabled or volume <= 0.0:
         return
-    wav_bytes = _get_cue_wav(kind)
-    if not wav_bytes:
-        return
+    wav_bytes = _build_cue_wav(pack, kind, volume)
 
     def _play() -> None:
         try:

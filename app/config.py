@@ -72,7 +72,9 @@ class Settings:
     mic_device: int | None = None  # None = system default
     auto_paste: bool = True
     restore_clipboard: bool = True
-    sound_cues: bool = True
+    sound_cues: bool = False  # OFF by default (quiet, minimal)
+    sound_pack: str = "bubble"  # "bubble" | "wood" | "glass" | "click"
+    sound_volume: int = 45  # 0 .. 100
     pill_position: str = "bottom-center"  # bottom-center/left/right, top-center/left/right, custom
     pill_x: int | None = None
     pill_y: int | None = None

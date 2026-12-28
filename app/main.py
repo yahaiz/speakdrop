@@ -161,7 +161,12 @@ class DictationController(QObject):
 
         self._state = "listening"
         self._tray.set_state("listening")
-        play_cue("start", self._settings.sound_cues)
+        play_cue(
+            "start",
+            self._settings.sound_cues,
+            pack=self._settings.sound_pack,
+            volume=self._settings.sound_volume / 100.0,
+        )
         self._engine.start_session(self._settings.model_file, self._settings.lang)
 
         hk = format_hotkey_display(self._settings.hotkey)
@@ -194,7 +199,12 @@ class DictationController(QObject):
         self._tray.set_state("ready", self._settings.model_file.replace(".tzf", ""))
         if self._dashboard is not None:
             self._dashboard.refresh_history()
-        play_cue("cancel", self._settings.sound_cues)
+        play_cue(
+            "cancel",
+            self._settings.sound_cues,
+            pack=self._settings.sound_pack,
+            volume=self._settings.sound_volume / 100.0,
+        )
         self._pill.show_state(
             "cancelled", tr(self._settings.ui_lang, "pill_cancelled"), auto_hide_ms=700
         )
@@ -234,7 +244,12 @@ class DictationController(QObject):
             restore_clipboard=self._settings.restore_clipboard,
         )
         append_history(final, self._settings.model_file, self._settings.lang)
-        play_cue("done", self._settings.sound_cues)
+        play_cue(
+            "done",
+            self._settings.sound_cues,
+            pack=self._settings.sound_pack,
+            volume=self._settings.sound_volume / 100.0,
+        )
         done_label = tr(lang, "pill_done" if result == "inserted" else "pill_copied")
         self._pill.show_state("done", done_label, preview_text="", auto_hide_ms=760)
 
@@ -274,12 +289,21 @@ class DictationController(QObject):
             )
             self._dashboard.settings_changed.connect(self._on_settings_saved)
             self._dashboard.preview_pill_requested.connect(self.preview_pill)
+            self._dashboard.preview_sound_requested.connect(self._on_preview_sound)
             self._dashboard.start_dictation_requested.connect(self._on_tray_toggle)
         if page is not None:
             self._dashboard.switch_tab(page)
         self._dashboard.show()
         self._dashboard.raise_()
         self._dashboard.activateWindow()
+
+    def _on_preview_sound(self, kind: str) -> None:
+        play_cue(
+            kind or "start",
+            enabled=True,
+            pack=self._settings.sound_pack,
+            volume=self._settings.sound_volume / 100.0,
+        )
 
     def preview_pill(self, duration_ms: int = 2200) -> None:
         lang = self._settings.ui_lang
