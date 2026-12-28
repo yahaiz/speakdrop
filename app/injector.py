@@ -1,9 +1,17 @@
-"""Safe clipboard copy and layout-independent Win32 Ctrl+V text injection."""
+"""Direct Unicode text injection via Win32 SendInput (no clipboard race conditions).
+
+Primary strategy:
+  - Type characters directly with KEYEVENTF_UNICODE (layout-independent, preserves
+    the user's clipboard, works with Persian, English, ZWNJ, and punctuation).
+Fallback:
+  - If SendInput fails (for example, an elevated target window blocked by UIPI),
+    the text is placed on the clipboard and inject_text returns "copied" so the
+    UI accurately informs the user instead of claiming it was inserted.
+"""
 
 from __future__ import annotations
 
 import ctypes
-import threading
 import time
 from ctypes import wintypes
 
@@ -12,10 +20,12 @@ import pyperclip
 # Win32 SendInput constants
 INPUT_KEYBOARD = 1
 KEYEVENTF_KEYUP = 0x0002
+KEYEVENTF_UNICODE = 0x0004
 
 VK_SHIFT = 0x10
 VK_CONTROL = 0x11
-VK_MENU = 0x12  # Alt
+VK_MENU = 0x12
+VK_RETURN = 0x0D
 VK_LSHIFT = 0xA0
 VK_RSHIFT = 0xA1
 VK_LCONTROL = 0xA2
@@ -24,7 +34,6 @@ VK_LMENU = 0xA4
 VK_RMENU = 0xA5
 VK_LWIN = 0x5B
 VK_RWIN = 0x5C
-VK_V = 0x56  # Works regardless of active keyboard layout (EN/FA/AR/RU/DE).
 
 ULONG_PTR = ctypes.c_size_t
 
@@ -93,13 +102,28 @@ def _vk_event(vk: int, keyup: bool = False) -> _INPUT:
     return inp
 
 
+def _unicode_event(code_unit: int, keyup: bool = False) -> _INPUT:
+    inp = _INPUT()
+    inp.type = INPUT_KEYBOARD
+    flags = KEYEVENTF_UNICODE | (KEYEVENTF_KEYUP if keyup else 0)
+    inp.union.ki = _KEYBDINPUT(
+        wVk=0,
+        wScan=code_unit,
+        dwFlags=flags,
+        time=0,
+        dwExtraInfo=0,
+    )
+    return inp
+
+
 def _send_inputs(events: list[_INPUT]) -> int:
+    if not events:
+        return 0
     arr = (_INPUT * len(events))(*events)
     return int(_user32.SendInput(len(events), arr, ctypes.sizeof(_INPUT)))
 
 
 def _release_modifiers() -> None:
-    """Release Alt/Shift/Win/Ctrl if still held from the global hotkey."""
     events = [
         _vk_event(VK_LMENU, True),
         _vk_event(VK_RMENU, True),
@@ -116,23 +140,7 @@ def _release_modifiers() -> None:
     _send_inputs(events)
 
 
-def _send_ctrl_v() -> bool:
-    """Send layout-independent Ctrl+V via Win32 SendInput."""
-    _release_modifiers()
-    time.sleep(0.03)
-    sent = _send_inputs(
-        [
-            _vk_event(VK_CONTROL, False),
-            _vk_event(VK_V, False),
-            _vk_event(VK_V, True),
-            _vk_event(VK_CONTROL, True),
-        ]
-    )
-    return sent == 4
-
-
-def _wait_for_alt_release(timeout_s: float = 0.6) -> None:
-    """Wait briefly if the user is still holding Alt right after Hold-to-Talk."""
+def _wait_for_alt_release(timeout_s: float = 0.45) -> None:
     deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline:
         alt_down = (
@@ -145,6 +153,23 @@ def _wait_for_alt_release(timeout_s: float = 0.6) -> None:
         time.sleep(0.02)
 
 
+def _build_unicode_events(text: str) -> list[_INPUT]:
+    events: list[_INPUT] = []
+    for ch in text:
+        if ch == "\r":
+            continue
+        if ch == "\n":
+            events.append(_vk_event(VK_RETURN, False))
+            events.append(_vk_event(VK_RETURN, True))
+            continue
+        raw = ch.encode("utf-16-le")
+        for i in range(0, len(raw), 2):
+            unit = int.from_bytes(raw[i : i + 2], "little")
+            events.append(_unicode_event(unit, False))
+            events.append(_unicode_event(unit, True))
+    return events
+
+
 def copy_text(text: str) -> None:
     pyperclip.copy(text)
 
@@ -152,41 +177,52 @@ def copy_text(text: str) -> None:
 def inject_text(
     text: str,
     auto_paste: bool = True,
-    restore_clipboard: bool = True,
-) -> bool:
-    """Copy text and optionally send layout-independent Win32 Ctrl+V."""
+    restore_clipboard: bool = True,  # kept for signature compatibility
+) -> str:
+    """Insert text into the active window.
+
+    Returns:
+      - "inserted": typed directly via Win32 KEYEVENTF_UNICODE
+      - "copied":   placed on the clipboard only (auto_paste off or SendInput blocked)
+      - "failed":   empty text or both typing and clipboard failed
+    """
+    del restore_clipboard
     if not text:
-        return False
-
-    previous: str | None = None
-    if auto_paste and restore_clipboard:
-        try:
-            previous = pyperclip.paste()
-        except Exception:
-            previous = None
-
-    try:
-        pyperclip.copy(text)
-    except Exception:
-        return False
+        return "failed"
 
     if not auto_paste:
-        return True
+        try:
+            pyperclip.copy(text)
+            return "copied"
+        except Exception:
+            return "failed"
 
-    def _paste() -> None:
-        # Give Windows a moment to return focus and let Alt release naturally.
-        _wait_for_alt_release(0.5)
-        time.sleep(0.05)
-        _send_ctrl_v()
+    _wait_for_alt_release(0.45)
+    _release_modifiers()
+    time.sleep(0.025)
 
-        if restore_clipboard and previous is not None:
-            # Wait long enough for slow Electron/Office apps to read the clipboard.
-            time.sleep(0.75)
-            try:
-                if pyperclip.paste() == text:
-                    pyperclip.copy(previous)
-            except Exception:
-                pass
+    events = _build_unicode_events(text)
+    if not events:
+        return "failed"
 
-    threading.Thread(target=_paste, daemon=True).start()
-    return True
+    # Send in small batches so target apps never overflow their input queue.
+    batch_size = 64
+    total_sent = 0
+    for i in range(0, len(events), batch_size):
+        chunk = events[i : i + batch_size]
+        sent = _send_inputs(chunk)
+        total_sent += sent
+        if sent != len(chunk):
+            break
+        if len(events) > batch_size:
+            time.sleep(0.008)
+
+    if total_sent == len(events):
+        return "inserted"
+
+    # Fallback: copy to clipboard and report honestly.
+    try:
+        pyperclip.copy(text)
+        return "copied"
+    except Exception:
+        return "failed"

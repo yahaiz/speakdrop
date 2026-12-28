@@ -222,14 +222,14 @@ class DictationController(QObject):
             self._pill.show_state("cancelled", tr(lang, "pill_empty"), auto_hide_ms=900)
             return
 
-        inject_text(
+        result = inject_text(
             final,
             auto_paste=self._settings.auto_paste,
             restore_clipboard=self._settings.restore_clipboard,
         )
         append_history(final, self._settings.model_file, self._settings.lang)
         play_cue("done", self._settings.sound_cues)
-        done_label = tr(lang, "pill_done" if self._settings.auto_paste else "pill_copied")
+        done_label = tr(lang, "pill_done" if result == "inserted" else "pill_copied")
         self._pill.show_state("done", done_label, preview_text="", auto_hide_ms=760)
 
     def _on_tray_toggle(self) -> None:
