@@ -45,6 +45,7 @@ class FloatingPill(QWidget):
             | Qt.WindowType.WindowStaysOnTopHint
             | Qt.WindowType.Tool
             | Qt.WindowType.WindowDoesNotAcceptFocus
+            | Qt.WindowType.NoDropShadowWindowHint
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
@@ -91,12 +92,15 @@ class FloatingPill(QWidget):
         self._dwm_applied = False
 
     def _disable_win11_border(self) -> None:
-        """Disable Windows 11 DWM outer border and automatic frame rounding."""
+        """Disable Windows 11 DWM outer border, shadow, and automatic frame rounding."""
         if self._dwm_applied:
             return
         try:
             hwnd = int(self.winId())
             dwmapi = ctypes.windll.dwmapi
+            # DWMWA_NCRENDERING_POLICY (2) = DWMNCRP_DISABLED (1) -> kills outer box shadow
+            nc_policy = ctypes.c_int(1)
+            dwmapi.DwmSetWindowAttribute(hwnd, 2, ctypes.byref(nc_policy), ctypes.sizeof(nc_policy))
             # DWMWA_WINDOW_CORNER_PREFERENCE (33) = DWMWCP_DONOTROUND (1)
             pref = ctypes.c_int(1)
             dwmapi.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(pref), ctypes.sizeof(pref))
