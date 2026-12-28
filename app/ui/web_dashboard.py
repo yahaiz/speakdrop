@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import copy
+import ctypes
 import json
 import sys
 import winreg
 from dataclasses import asdict
 
-from PySide6.QtCore import QObject, Qt, QUrl, Signal, Slot
+from PySide6.QtCore import QObject, QUrl, Signal, Slot
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
@@ -59,26 +60,6 @@ class _DashboardBridge(QObject):
     preview_requested = Signal()
     start_requested = Signal()
     history_cleared = Signal()
-    minimize_requested = Signal()
-    maximize_requested = Signal()
-    close_requested = Signal()
-    drag_requested = Signal()
-
-    @Slot()
-    def minimizeWindow(self) -> None:  # noqa: N802
-        self.minimize_requested.emit()
-
-    @Slot()
-    def toggleMaximize(self) -> None:  # noqa: N802
-        self.maximize_requested.emit()
-
-    @Slot()
-    def closeWindow(self) -> None:  # noqa: N802
-        self.close_requested.emit()
-
-    @Slot()
-    def startDrag(self) -> None:  # noqa: N802
-        self.drag_requested.emit()
 
     @Slot()
     def requestState(self) -> None:  # noqa: N802
@@ -125,9 +106,6 @@ class WebDashboardWindow(QWebEngineView):
         self._engine_state = engine_state
         self.setWindowTitle("TinyASR Desktop")
         self.setWindowIcon(build_tray_icon("ready"))
-        self.setWindowFlags(
-            Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window
-        )
         self.setMinimumSize(860, 580)
         self.resize(980, 660)
 
@@ -138,25 +116,28 @@ class WebDashboardWindow(QWebEngineView):
         self._bridge.preview_requested.connect(self.preview_pill_requested.emit)
         self._bridge.start_requested.connect(self.start_dictation_requested.emit)
         self._bridge.history_cleared.connect(self.push_state)
-        self._bridge.minimize_requested.connect(self.showMinimized)
-        self._bridge.maximize_requested.connect(self._toggle_maximize)
-        self._bridge.close_requested.connect(self.hide)
-        self._bridge.drag_requested.connect(self._start_native_drag)
         self._channel.registerObject("dashboard", self._bridge)
         self.page().setWebChannel(self._channel)
 
+        self._sync_native_titlebar_theme()
         self.load(QUrl(dashboard_url))
 
-    def _toggle_maximize(self) -> None:
-        if self.isMaximized():
-            self.showNormal()
-        else:
-            self.showMaximized()
+    def _sync_native_titlebar_theme(self) -> None:
+        """Match Windows 11 native titlebar light/dark mode to the dashboard theme."""
+        try:
+            theme = self._settings.theme
+            use_dark = theme == "dark" or (theme == "system" and detect_windows_dark())
+            hwnd = int(self.winId())
+            val = ctypes.c_int(1 if use_dark else 0)
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(
+                hwnd, 20, ctypes.byref(val), ctypes.sizeof(val)
+            )
+        except Exception:
+            pass
 
-    def _start_native_drag(self) -> None:
-        handle = self.windowHandle()
-        if handle is not None:
-            handle.startSystemMove()
+    def showEvent(self, event) -> None:  # noqa: ANN001
+        super().showEvent(event)
+        self._sync_native_titlebar_theme()
 
     def _build_payload(self) -> dict:
         lang = self._settings.ui_lang
@@ -208,6 +189,8 @@ class WebDashboardWindow(QWebEngineView):
                 if k == "start_with_windows":
                     _set_windows_startup(bool(v))
         if changed:
+            if "theme" in patch:
+                self._sync_native_titlebar_theme()
             self.settings_changed.emit(copy.deepcopy(self._settings))
             self.push_state()
 
