@@ -23,8 +23,11 @@ ASSETS.mkdir(parents=True, exist_ok=True)
 
 
 def save_widget_on_backdrop(widget, out_path: Path, bg: QColor) -> None:
-    widget.show()
-    widget.repaint()
+    if hasattr(widget, "snap_visible"):
+        widget.snap_visible()
+    else:
+        widget.show()
+        widget.repaint()
     snap = widget.grab()
     pad = 16
     canvas = QPixmap(snap.width() + pad * 2, snap.height() + pad * 2)

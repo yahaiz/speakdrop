@@ -1,22 +1,15 @@
-"""Animated frameless Floating Pill HUD with 6 modern styles and 7 anchor positions."""
+"""Animated frameless Floating Pill HUD with liquid-glass transitions and zero DWM box shadow."""
 
 from __future__ import annotations
 
 import ctypes
 import math
 
-from PySide6.QtCore import (
-    QEasingCurve,
-    QPoint,
-    QPropertyAnimation,
-    QRectF,
-    Qt,
-    QTimer,
-    Signal,
-)
+from PySide6.QtCore import QPoint, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QColor,
     QFont,
+    QFontMetricsF,
     QGuiApplication,
     QLinearGradient,
     QPainter,
@@ -28,15 +21,17 @@ from PySide6.QtWidgets import QWidget
 
 from app.ui.theme import PILL_STYLES, PillStyle, resolve_pill_style, ui_font
 
-PILL_MIN_W = 290
+PILL_MIN_W = 240
 PILL_MAX_W = 540
-PILL_COMPACT_H = 54
+PILL_COMPACT_H = 52
 PILL_EXPANDED_H = 92
 BAR_COUNT = 9
+PAD_X = 36
+PAD_Y = 36
 
 
 class FloatingPill(QWidget):
-    """Minimal floating glass capsule with live waveform/orb and smooth state animations."""
+    """Minimal floating glass capsule with silky liquid-glass morphing and live audio reactivity."""
 
     position_changed = Signal(int, int)
 
@@ -61,14 +56,22 @@ class FloatingPill(QWidget):
         self._position_mode: str = "bottom-center"
         self._custom_pos: tuple[int, int] | None = None
 
-        # Animation state
+        # Liquid-glass continuous animation state (NO setWindowOpacity -> NO Windows DWM ghost box)
         self._phase: float = 0.0
+        self._opacity: float = 0.0
+        self._target_opacity: float = 0.0
+        self._offset_y: float = 14.0
+        self._target_offset_y: float = 0.0
+        self._cur_w: float = float(PILL_MIN_W)
+        self._cur_h: float = float(PILL_COMPACT_H)
+        self._target_w: float = float(PILL_MIN_W)
+        self._target_h: float = float(PILL_COMPACT_H)
         self._target_level: float = 0.0
         self._smooth_level: float = 0.0
         self._bars: list[float] = [0.16] * BAR_COUNT
         self._done_progress: float = 0.0
-        self._shake_offset: float = 0.0
         self._shake_step: int = 0
+        self._shake_offset: float = 0.0
         self._drag_origin: QPoint | None = None
 
         self._anim_timer = QTimer(self)
@@ -79,33 +82,40 @@ class FloatingPill(QWidget):
         self._hide_timer.setSingleShot(True)
         self._hide_timer.timeout.connect(self.fade_out)
 
-        self._fade_anim = QPropertyAnimation(self, b"windowOpacity", self)
-        self._fade_anim.setDuration(190)
-        self._fade_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
-        self._fade_anim.finished.connect(self._on_fade_finished)
-
-        self._slide_anim = QPropertyAnimation(self, b"pos", self)
-        self._slide_anim.setDuration(220)
-        self._slide_anim.setEasingCurve(QEasingCurve.Type.OutBack)
-
-        self._target_rect_size = (PILL_MIN_W, PILL_COMPACT_H)
-        self.resize(PILL_MIN_W + 32, PILL_COMPACT_H + 28)
-        self.setWindowOpacity(0.0)
+        self.resize(PILL_MAX_W + PAD_X, PILL_EXPANDED_H + PAD_Y)
         self._dwm_applied = False
 
     def _disable_win11_border(self) -> None:
-        """Disable Windows 11 DWM outer border, shadow, and automatic frame rounding."""
+        """Eliminate Windows 11 DWM border, rounding, and CS_DROPSHADOW ghost box."""
         if self._dwm_applied:
             return
         try:
             hwnd = int(self.winId())
+            user32 = ctypes.windll.user32
             dwmapi = ctypes.windll.dwmapi
-            nc_policy = ctypes.c_int(1)  # DWMNCRP_DISABLED
-            dwmapi.DwmSetWindowAttribute(hwnd, 2, ctypes.byref(nc_policy), ctypes.sizeof(nc_policy))
-            pref = ctypes.c_int(1)  # DWMWCP_DONOTROUND
-            dwmapi.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(pref), ctypes.sizeof(pref))
-            none_color = ctypes.c_uint(0xFFFFFFFE)  # DWMWA_COLOR_NONE
-            dwmapi.DwmSetWindowAttribute(hwnd, 34, ctypes.byref(none_color), ctypes.sizeof(none_color))
+
+            # Strip CS_DROPSHADOW (0x00020000) from window class (GCL_STYLE = -26).
+            gcl_style = -26
+            cs_dropshadow = 0x00020000
+            if ctypes.sizeof(ctypes.c_void_p) == 8:
+                get_cls = user32.GetClassLongPtrW
+                set_cls = user32.SetClassLongPtrW
+                get_cls.restype = ctypes.c_ulonglong
+                set_cls.argtypes = (ctypes.c_void_p, ctypes.c_int, ctypes.c_ulonglong)
+            else:
+                get_cls = user32.GetClassLongW
+                set_cls = user32.SetClassLongW
+            style = get_cls(hwnd, gcl_style)
+            if style & cs_dropshadow:
+                set_cls(hwnd, gcl_style, style & ~cs_dropshadow)
+
+            # Disable DWM non-client rendering, corner rounding, and border color.
+            nc_disabled = ctypes.c_int(1)
+            dwmapi.DwmSetWindowAttribute(hwnd, 2, ctypes.byref(nc_disabled), ctypes.sizeof(nc_disabled))
+            no_round = ctypes.c_int(1)
+            dwmapi.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(no_round), ctypes.sizeof(no_round))
+            no_color = ctypes.c_uint(0xFFFFFFFE)
+            dwmapi.DwmSetWindowAttribute(hwnd, 34, ctypes.byref(no_color), ctypes.sizeof(no_color))
             self._dwm_applied = True
         except Exception:
             pass
@@ -134,7 +144,7 @@ class FloatingPill(QWidget):
 
     def set_preview(self, text: str) -> None:
         self._preview_text = text.strip()
-        self._recompute_size()
+        self._recompute_target_size()
         self.update()
 
     def show_state(
@@ -148,7 +158,7 @@ class FloatingPill(QWidget):
         was_hidden = not self.isVisible() or self._state == "hidden"
         self._state = state
         self._status_text = status_text
-        self._hint_text = hint_text
+        self._hint_text = hint_text.strip()
         if preview_text is not None:
             self._preview_text = preview_text.strip()
 
@@ -157,63 +167,73 @@ class FloatingPill(QWidget):
         if state in ("error", "cancelled"):
             self._shake_step = 10
 
-        self._recompute_size()
+        self._recompute_target_size()
         self._hide_timer.stop()
         if auto_hide_ms > 0:
             self._hide_timer.start(auto_hide_ms)
 
+        self._target_opacity = 1.0
+        self._target_offset_y = 0.0
+
+        if was_hidden:
+            self._opacity = 0.0
+            self._cur_w = self._target_w * 0.94
+            self._cur_h = self._target_h * 0.94
+            self._offset_y = -12.0 if self._position_mode.startswith("top-") else 12.0
+            self.move(self._anchor_pos())
+            self.show()
+
         if not self._anim_timer.isActive():
             self._anim_timer.start()
-
-        dest = self._anchor_pos()
-        if was_hidden:
-            self._fade_anim.stop()
-            self._slide_anim.stop()
-            start_offset = -14 if self._position_mode.startswith("top-") else 14
-            self.move(dest.x(), dest.y() + start_offset)
-            self.setWindowOpacity(0.0)
-            self.show()
-            self._fade_anim.setStartValue(0.0)
-            self._fade_anim.setEndValue(1.0)
-            self._fade_anim.start()
-            self._slide_anim.setStartValue(self.pos())
-            self._slide_anim.setEndValue(dest)
-            self._slide_anim.start()
-        else:
-            self.move(dest)
-            if self.windowOpacity() < 1.0:
-                self._fade_anim.stop()
-                self.setWindowOpacity(1.0)
-            self.show()
-
         self.update()
+
+    def snap_visible(self) -> None:
+        """Immediately settle animations (useful for deterministic screenshot captures)."""
+        self._opacity = 1.0
+        self._target_opacity = 1.0
+        self._offset_y = 0.0
+        self._target_offset_y = 0.0
+        self._cur_w = self._target_w
+        self._cur_h = self._target_h
+        self._done_progress = 1.0
+        self.show()
+        self.repaint()
 
     def fade_out(self) -> None:
         if not self.isVisible():
             return
         self._hide_timer.stop()
-        self._fade_anim.stop()
-        self._fade_anim.setStartValue(self.windowOpacity())
-        self._fade_anim.setEndValue(0.0)
-        self._fade_anim.start()
+        self._target_opacity = 0.0
+        self._target_offset_y = -8.0 if self._position_mode.startswith("top-") else 8.0
+        if not self._anim_timer.isActive():
+            self._anim_timer.start()
 
-    def _on_fade_finished(self) -> None:
-        if self.windowOpacity() <= 0.01:
-            self._state = "hidden"
-            self._preview_text = ""
-            self._anim_timer.stop()
-            self.hide()
+    def _measure_status_width(self) -> float:
+        fm = QFontMetricsF(ui_font(10, QFont.Weight.DemiBold))
+        return float(fm.horizontalAdvance(self._status_text))
 
-    def _recompute_size(self) -> None:
+    def _measure_hint_width(self) -> float:
+        if not self._hint_text or self._state != "listening":
+            return 0.0
+        fm = QFontMetricsF(ui_font(8, QFont.Weight.Medium))
+        return float(fm.horizontalAdvance(self._hint_text)) + 16.0  # chip padding
+
+    def _recompute_target_size(self) -> None:
         has_preview = bool(self._preview_text) and self._state in ("listening", "refining")
-        h = PILL_EXPANDED_H if has_preview else PILL_COMPACT_H
-        w = PILL_MAX_W if has_preview else max(PILL_MIN_W, min(420, 210 + len(self._status_text) * 6))
-        self._target_rect_size = (w, h)
-        pad_x, pad_y = 32, 28
-        if self.width() != w + pad_x or self.height() != h + pad_y:
-            self.resize(w + pad_x, h + pad_y)
-            if self.isVisible() and self._drag_origin is None:
-                self.move(self._anchor_pos())
+        status_w = self._measure_status_width()
+        hint_w = self._measure_hint_width()
+
+        # Guaranteed breathing room between icon (waveform is ~43px wide), status label, and optional hint chip.
+        content_w = 24.0 + 44.0 + 14.0 + status_w + 22.0
+        if hint_w > 0 and not has_preview:
+            content_w += 22.0 + hint_w
+
+        if has_preview:
+            self._target_w = float(max(PILL_MIN_W, min(PILL_MAX_W, max(440.0, content_w))))
+            self._target_h = float(PILL_EXPANDED_H)
+        else:
+            self._target_w = float(max(PILL_MIN_W, min(PILL_MAX_W, content_w)))
+            self._target_h = float(PILL_COMPACT_H)
 
     def _anchor_pos(self) -> QPoint:
         if self._position_mode == "custom" and self._custom_pos is not None:
@@ -222,7 +242,7 @@ class FloatingPill(QWidget):
         if screen is None:
             return QPoint(400, 700)
         geo = screen.availableGeometry()
-        margin = 28
+        margin = 24
 
         if self._position_mode.endswith("-left"):
             x = geo.left() + margin
@@ -238,32 +258,47 @@ class FloatingPill(QWidget):
         return QPoint(x, y)
 
     def _tick(self) -> None:
-        self._phase += 0.14
-        self._smooth_level += (self._target_level - self._smooth_level) * 0.28
-        self._target_level *= 0.92
+        # Calm, liquid-glass damping curves (60fps)
+        self._phase += 0.095
+        self._opacity += (self._target_opacity - self._opacity) * 0.16
+        self._offset_y += (self._target_offset_y - self._offset_y) * 0.16
+        self._cur_w += (self._target_w - self._cur_w) * 0.18
+        self._cur_h += (self._target_h - self._cur_h) * 0.18
+
+        self._smooth_level += (self._target_level - self._smooth_level) * 0.22
+        self._target_level *= 0.90
 
         for i in range(BAR_COUNT):
             center = (BAR_COUNT - 1) / 2.0
             dist = abs(i - center) / max(1.0, center)
-            envelope = 1.0 - 0.55 * dist
-            wave = 0.5 + 0.5 * math.sin(self._phase * 1.45 + i * 0.72)
+            envelope = 1.0 - 0.50 * dist
+            wave = 0.5 + 0.5 * math.sin(self._phase * 1.35 + i * 0.68)
             if self._state == "listening":
-                base = 0.18 + 0.08 * wave
-                target = base + self._smooth_level * (0.85 * envelope) * (0.55 + 0.45 * wave)
+                base = 0.18 + 0.09 * wave
+                target = base + self._smooth_level * (0.82 * envelope) * (0.55 + 0.45 * wave)
             elif self._state == "refining":
-                target = 0.22 + 0.30 * (0.5 + 0.5 * math.sin(self._phase * 2.1 + i * 0.55))
+                target = 0.20 + 0.26 * (0.5 + 0.5 * math.sin(self._phase * 1.9 + i * 0.52))
             else:
-                target = 0.15
-            self._bars[i] += (min(1.0, target) - self._bars[i]) * 0.32
+                target = 0.14
+            self._bars[i] += (min(1.0, target) - self._bars[i]) * 0.22
 
         if self._state == "done" and self._done_progress < 1.0:
-            self._done_progress = min(1.0, self._done_progress + 0.08)
+            self._done_progress = min(1.0, self._done_progress + 0.055)
 
         if self._shake_step > 0:
-            self._shake_offset = math.sin(self._shake_step * 1.9) * (self._shake_step * 0.75)
+            self._shake_offset = math.sin(self._shake_step * 1.7) * (self._shake_step * 0.55)
             self._shake_step -= 1
         else:
             self._shake_offset = 0.0
+
+        # Hide cleanly once fade-out completes.
+        if self._target_opacity <= 0.001 and self._opacity <= 0.015:
+            self._opacity = 0.0
+            self._state = "hidden"
+            self._preview_text = ""
+            self._anim_timer.stop()
+            self.hide()
+            return
 
         self.update()
 
@@ -287,30 +322,34 @@ class FloatingPill(QWidget):
             event.accept()
 
     def paintEvent(self, _event) -> None:  # noqa: ANN001
+        if self._opacity <= 0.005:
+            return
         s = self._style
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
+        painter.setOpacity(max(0.0, min(1.0, self._opacity)))
 
-        w, h = self._target_rect_size
+        w = self._cur_w
+        h = self._cur_h
         x0 = (self.width() - w) / 2.0 + self._shake_offset
-        y0 = (self.height() - h) / 2.0
-        radius = h / 2.0 if s.full_radius and h == PILL_COMPACT_H else min(27.0, h / 2.0)
+        y0 = (self.height() - h) / 2.0 + self._offset_y
+        radius = h / 2.0 if s.full_radius and h < 62.0 else min(26.0, h / 2.0)
         rect = QRectF(x0, y0, w, h)
 
-        # Soft layered shadow around the rounded capsule only
-        for spread, alpha in ((10, 0.22), (6, 0.32), (3, 0.42)):
+        # Very subtle soft capsule shadow (stays strictly inside widget bounds, no rectangular edge)
+        for spread, alpha in ((9, 0.14), (5, 0.24), (2, 0.34)):
             sc = QColor(s.shadow)
             sc.setAlpha(int(s.shadow.alpha() * alpha))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(sc)
             painter.drawRoundedRect(
-                rect.adjusted(-spread, -spread + 3, spread, spread + 4),
+                rect.adjusted(-spread, -spread + 2, spread, spread + 4),
                 radius + spread,
                 radius + spread,
             )
 
-        # Capsule fill (solid or subtle vertical gradient)
+        # Capsule fill (solid or liquid vertical gradient)
         if s.bg_bottom is not None:
             grad = QLinearGradient(x0, y0, x0, y0 + h)
             grad.setColorAt(0.0, s.bg)
@@ -318,45 +357,49 @@ class FloatingPill(QWidget):
             painter.setBrush(grad)
         else:
             painter.setBrush(s.bg)
-        painter.setPen(QPen(s.border, 1.2))
+        painter.setPen(QPen(s.border, 1.1))
         painter.drawRoundedRect(rect, radius, radius)
 
-        # Inner top metallic/glass highlight
+        # Liquid-glass top specular highlight
         if s.top_highlight is not None:
             hl_pen = QPen(s.top_highlight, 1.0)
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(hl_pen)
-            painter.drawLine(
-                QPoint(int(x0 + radius), int(y0 + 1)),
-                QPoint(int(x0 + w - radius), int(y0 + 1)),
-            )
+            inset = max(radius, 18.0)
+            if w > inset * 2 + 8:
+                painter.drawLine(
+                    QPoint(int(x0 + inset), int(y0 + 1)),
+                    QPoint(int(x0 + w - inset), int(y0 + 1)),
+                )
 
-        # Refining shimmer sweep
+        # Refining liquid shimmer sweep
         if self._state == "refining":
             grad = QLinearGradient(x0, y0, x0 + w, y0)
-            pos = (math.sin(self._phase * 0.9) + 1.0) * 0.5
+            pos = (math.sin(self._phase * 0.85) + 1.0) * 0.5
             glow = QColor(s.accent)
-            glow.setAlpha(200)
+            glow.setAlpha(190)
             clear = QColor(s.accent)
             clear.setAlpha(0)
-            grad.setColorAt(max(0.0, pos - 0.18), clear)
+            grad.setColorAt(max(0.0, pos - 0.20), clear)
             grad.setColorAt(pos, glow)
-            grad.setColorAt(min(1.0, pos + 0.18), clear)
+            grad.setColorAt(min(1.0, pos + 0.20), clear)
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(grad, 1.8))
-            painter.drawRoundedRect(rect.adjusted(1, 1, -1, -1), radius, radius)
+            painter.setPen(QPen(grad, 1.6))
+            painter.drawRoundedRect(rect.adjusted(0.8, 0.8, -0.8, -0.8), radius, radius)
 
         # Top row geometry
-        top_center_y = y0 + (27.0 if h > PILL_COMPACT_H else h / 2.0)
-        icon_x = x0 + (w - 46.0 if self._rtl else 22.0)
+        is_expanded = h > (PILL_COMPACT_H + 10)
+        top_center_y = y0 + (26.0 if is_expanded else h / 2.0)
+        icon_x = x0 + (w - 46.0 if self._rtl else 20.0)
         self._draw_indicator(painter, icon_x, top_center_y)
 
-        # Status text
+        # Status label (guaranteed gap from indicator and hint chip)
+        status_w = self._measure_status_width() + 10.0
         if self._rtl:
-            text_rect = QRectF(x0 + 22, top_center_y - 14, w - 88, 28)
+            text_rect = QRectF(x0 + w - 74.0 - status_w, top_center_y - 14, status_w, 28)
             align = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
         else:
-            text_rect = QRectF(x0 + 64, top_center_y - 14, w - 88, 28)
+            text_rect = QRectF(x0 + 62.0, top_center_y - 14, status_w, 28)
             align = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
 
         painter.setFont(ui_font(10, QFont.Weight.DemiBold))
@@ -364,20 +407,28 @@ class FloatingPill(QWidget):
         label = ("\u202b" + self._status_text + "\u202c") if self._rtl else self._status_text
         painter.drawText(text_rect, align, label)
 
-        # Subtle hint on opposite edge when compact
-        if self._hint_text and self._state == "listening" and h == PILL_COMPACT_H:
-            painter.setFont(ui_font(8, QFont.Weight.Normal))
+        # Minimal rounded hint chip on the opposite edge (compact listening state only)
+        if self._hint_text and self._state == "listening" and not is_expanded:
+            hint_w = self._measure_hint_width()
+            chip_h = 22.0
+            chip_x = x0 + 18.0 if self._rtl else x0 + w - hint_w - 18.0
+            chip_rect = QRectF(chip_x, top_center_y - chip_h / 2.0, hint_w, chip_h)
+
+            chip_bg = QColor(s.text)
+            chip_bg.setAlpha(18 if s.is_dark else 14)
+            chip_border = QColor(s.text)
+            chip_border.setAlpha(32 if s.is_dark else 24)
+            painter.setBrush(chip_bg)
+            painter.setPen(QPen(chip_border, 0.9))
+            painter.drawRoundedRect(chip_rect, chip_h / 2.0, chip_h / 2.0)
+
+            painter.setFont(ui_font(8, QFont.Weight.Medium))
             painter.setPen(s.muted)
-            if self._rtl:
-                h_rect = QRectF(x0 + 20, top_center_y - 12, w * 0.44, 24)
-                h_align = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
-            else:
-                h_rect = QRectF(x0 + w * 0.50, top_center_y - 12, w * 0.44 - 16, 24)
-                h_align = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
-            painter.drawText(h_rect, h_align, self._hint_text)
+            hint_str = ("\u202b" + self._hint_text + "\u202c") if self._rtl else self._hint_text
+            painter.drawText(chip_rect, Qt.AlignmentFlag.AlignCenter, hint_str)
 
         # Live streaming transcript preview
-        if self._preview_text and h > PILL_COMPACT_H:
+        if self._preview_text and is_expanded:
             painter.setFont(ui_font(10, QFont.Weight.Normal))
             painter.setPen(s.muted if self._state == "refining" else s.text)
             prev_rect = QRectF(x0 + 22, y0 + 49, w - 44, 30)
@@ -397,13 +448,13 @@ class FloatingPill(QWidget):
         s = self._style
         if self._state == "listening" and s.use_orb:
             cx = x + 10.0
-            pulse = 1.0 + 0.14 * math.sin(self._phase * 1.4) + self._smooth_level * 0.22
+            pulse = 1.0 + 0.11 * math.sin(self._phase * 1.0) + self._smooth_level * 0.22
             r = 8.5 * pulse
             painter.setPen(Qt.PenStyle.NoPen)
             glow = QColor(s.orb_glow)
-            glow.setAlpha(int(s.orb_glow.alpha() * (0.65 + 0.35 * min(1.0, self._smooth_level + 0.3))))
+            glow.setAlpha(int(s.orb_glow.alpha() * (0.60 + 0.40 * min(1.0, self._smooth_level + 0.25))))
             painter.setBrush(glow)
-            painter.drawEllipse(QRectF(cx - r - 4, cy - r - 4, (r + 4) * 2, (r + 4) * 2))
+            painter.drawEllipse(QRectF(cx - r - 5, cy - r - 5, (r + 5) * 2, (r + 5) * 2))
 
             grad = QRadialGradient(cx - r * 0.3, cy - r * 0.3, r * 1.35)
             grad.setColorAt(0.0, s.orb_inner)
@@ -413,7 +464,7 @@ class FloatingPill(QWidget):
         elif self._state in ("listening", "refining"):
             bar_w = 2.6
             gap = 2.4
-            max_h = 22.0
+            max_h = 20.0
             total_w = BAR_COUNT * bar_w + (BAR_COUNT - 1) * gap
             bx = x - 8.0 + (26.0 - total_w) / 2.0
             painter.setPen(Qt.PenStyle.NoPen)
@@ -429,21 +480,21 @@ class FloatingPill(QWidget):
                     bar_w / 2.0,
                 )
         elif self._state == "loading":
-            r = 9.0
+            r = 8.5
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(s.border, 2.4))
-            painter.drawEllipse(QRectF(x, cy - r, r * 2, r * 2))
-            arc_pen = QPen(s.warning, 2.4)
+            painter.setPen(QPen(s.border, 2.2))
+            painter.drawEllipse(QRectF(x + 1, cy - r, r * 2, r * 2))
+            arc_pen = QPen(s.warning, 2.2)
             arc_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
             painter.setPen(arc_pen)
             angle = int((-self._phase * 95) % 360) * 16
-            painter.drawArc(QRectF(x, cy - r, r * 2, r * 2), angle, 110 * 16)
+            painter.drawArc(QRectF(x + 1, cy - r, r * 2, r * 2), angle, 110 * 16)
         elif self._state == "done":
             cx = x + 10.0
-            r = 10.0 + math.sin(self._done_progress * math.pi) * 2.0
+            r = 9.5 + math.sin(self._done_progress * math.pi) * 2.0
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(s.accent_glow)
-            painter.drawEllipse(QRectF(cx - r - 3, cy - r - 3, (r + 3) * 2, (r + 3) * 2))
+            painter.drawEllipse(QRectF(cx - r - 3.5, cy - r - 3.5, (r + 3.5) * 2, (r + 3.5) * 2))
             painter.setBrush(s.accent)
             painter.drawEllipse(QRectF(cx - r, cy - r, r * 2, r * 2))
             pen = QPen(s.check_fg, 2.1)
@@ -451,13 +502,13 @@ class FloatingPill(QWidget):
             pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
             painter.setPen(pen)
             path = QPainterPath()
-            path.moveTo(cx - 4.2, cy + 0.2)
-            path.lineTo(cx - 1.1, cy + 3.4)
-            path.lineTo(cx + 4.5, cy - 3.0)
+            path.moveTo(cx - 4.0, cy + 0.2)
+            path.lineTo(cx - 1.0, cy + 3.2)
+            path.lineTo(cx + 4.3, cy - 2.9)
             painter.drawPath(path)
         else:  # error / cancelled
             cx = x + 10.0
             col = s.danger if self._state == "error" else s.muted
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(col)
-            painter.drawEllipse(QRectF(cx - 6, cy - 6, 12, 12))
+            painter.drawEllipse(QRectF(cx - 5.5, cy - 5.5, 11, 11))
