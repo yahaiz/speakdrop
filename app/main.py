@@ -1,0 +1,318 @@
+"""Application entry point and controller for TinyASR Desktop."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+# Allow running directly via `python app/main.py` from any cwd.
+if __package__ is None or __package__ == "":
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from PySide6.QtCore import QLockFile, QObject, QTimer
+from PySide6.QtWidgets import QApplication
+
+from app import APP_NAME
+from app.audio import MicRecorder, play_cue
+from app.config import (
+    DATA_DIR,
+    ROOT_DIR,
+    Settings,
+    append_history,
+    apply_text_polish,
+    ensure_data_dir,
+    find_model,
+    load_settings,
+    model_exists,
+    save_settings,
+)
+from app.engine.wasm_engine import TinyASRWasmEngine
+from app.hotkeys import GlobalHotkeyManager, format_hotkey_display
+from app.i18n import is_rtl, tr
+from app.injector import inject_text
+from app.server import LocalAssetServer
+from app.ui.history import HistoryDialog
+from app.ui.pill import FloatingPill
+from app.ui.settings import SettingsDialog
+from app.ui.theme import resolve_palette
+from app.ui.tray import TrayController
+
+
+class DictationController(QObject):
+    """Coordinates hotkeys, microphone, embedded WASM engine, pill HUD, and tray."""
+
+    def __init__(self, app: QApplication) -> None:
+        super().__init__(app)
+        self._app = app
+        self._settings: Settings = load_settings()
+        self._state: str = "loading"  # loading, ready, listening, refining
+        self._latest_text: str = ""
+        self._cancelled: bool = False
+        self._settings_dlg: SettingsDialog | None = None
+        self._history_dlg: HistoryDialog | None = None
+
+        self._server = LocalAssetServer(ROOT_DIR)
+        self._server.start()
+
+        self._engine = TinyASRWasmEngine(self._server.engine_url, self)
+        self._mic = MicRecorder(self)
+        self._hotkeys = GlobalHotkeyManager(self)
+        self._pill = FloatingPill()
+        self._tray = TrayController(self._settings, self)
+
+        self._apply_theme_and_layout()
+        self._wire_signals()
+
+        self._tray.set_state("loading")
+        self._tray.show()
+        self._hotkeys.configure(self._settings.hotkey, self._settings.recording_mode)
+
+        # Fallback timer in case final event is delayed
+        self._finalize_timeout = QTimer(self)
+        self._finalize_timeout.setSingleShot(True)
+        self._finalize_timeout.timeout.connect(self._on_finalize_timeout)
+
+    def _wire_signals(self) -> None:
+        self._engine.ready.connect(self._on_engine_ready)
+        self._engine.model_loading.connect(self._on_model_loading)
+        self._engine.model_loaded.connect(self._on_model_loaded)
+        self._engine.partial_text.connect(self._on_partial_text)
+        self._engine.final_text.connect(self._on_final_text)
+        self._engine.error.connect(self._on_engine_error)
+
+        self._mic.chunk_ready.connect(self._engine.push_audio)
+        self._mic.level_changed.connect(self._pill.set_level)
+        self._mic.error.connect(self._on_mic_error)
+
+        self._hotkeys.activated.connect(self.start_dictation)
+        self._hotkeys.released.connect(self.stop_dictation)
+        self._hotkeys.cancelled.connect(self.cancel_dictation)
+
+        self._pill.position_changed.connect(self._on_pill_moved)
+
+        self._tray.toggle_dictation.connect(self._on_tray_toggle)
+        self._tray.model_selected.connect(self._on_model_selected)
+        self._tray.ui_lang_selected.connect(self._on_ui_lang_selected)
+        self._tray.open_history.connect(self.show_history)
+        self._tray.open_settings.connect(self.show_settings)
+        self._tray.quit_requested.connect(self.quit)
+
+    def _apply_theme_and_layout(self) -> None:
+        palette = resolve_palette(self._settings.theme)
+        custom_pos = (
+            (self._settings.pill_x, self._settings.pill_y)
+            if self._settings.pill_x is not None and self._settings.pill_y is not None
+            else None
+        )
+        self._pill.apply_style(
+            palette=palette,
+            rtl=is_rtl(self._settings.ui_lang),
+            position_mode=self._settings.pill_position,
+            custom_pos=custom_pos,
+        )
+        self._tray.update_settings(self._settings)
+
+    def _on_engine_ready(self, threads: int) -> None:
+        target = self._settings.model_file
+        if not model_exists(target):
+            self._state = "ready"
+            self._tray.set_state("error", tr(self._settings.ui_lang, "model_missing"))
+            return
+        self._tray.set_state("loading", f"{threads}t")
+        self._engine.load_model(target)
+
+    def _on_model_loading(self, model_file: str) -> None:
+        self._state = "loading"
+        self._tray.set_state("loading", model_file.replace(".tzf", ""))
+
+    def _on_model_loaded(self, model_file: str, _ms: int) -> None:
+        if self._state != "listening":
+            self._state = "ready"
+            self._tray.set_state("ready", model_file.replace(".tzf", ""))
+
+    def _on_engine_error(self, message: str) -> None:
+        self._tray.set_state("error", "engine")
+        self._pill.show_state("error", message[:48], auto_hide_ms=2200)
+        self._state = "ready"
+
+    def _on_mic_error(self, _message: str) -> None:
+        lang = self._settings.ui_lang
+        self._state = "ready"
+        self._tray.set_state("ready")
+        self._pill.show_state("error", tr(lang, "pill_mic_error"), auto_hide_ms=1800)
+
+    def start_dictation(self) -> None:
+        if self._state == "listening":
+            return
+        lang = self._settings.ui_lang
+        self._cancelled = False
+        self._latest_text = ""
+
+        if not self._engine.is_ready or not self._engine.is_model_loaded(self._settings.model_file):
+            self._pill.show_state("loading", tr(lang, "pill_loading"))
+            if self._engine.is_ready:
+                self._engine.load_model(self._settings.model_file)
+            return
+
+        if not self._mic.start(self._settings.mic_device):
+            return
+
+        self._state = "listening"
+        self._tray.set_state("listening")
+        play_cue("start", self._settings.sound_cues)
+        self._engine.start_session(self._settings.model_file, self._settings.lang)
+
+        hk = format_hotkey_display(self._settings.hotkey)
+        hint_key = "pill_hold_hint" if self._settings.recording_mode == "hold" else "pill_toggle_hint"
+        self._pill.show_state(
+            "listening",
+            tr(lang, "pill_listening"),
+            hint_text=tr(lang, hint_key, hotkey=hk),
+            preview_text="",
+        )
+
+    def stop_dictation(self) -> None:
+        if self._state != "listening":
+            return
+        self._state = "refining"
+        self._mic.stop()
+        self._tray.set_state("refining")
+        self._pill.show_state("refining", tr(self._settings.ui_lang, "pill_refining"))
+        self._engine.stop_session()
+        self._finalize_timeout.start(2500)
+
+    def cancel_dictation(self) -> None:
+        if self._state not in ("listening", "refining"):
+            return
+        self._cancelled = True
+        self._finalize_timeout.stop()
+        self._mic.stop()
+        self._engine.stop_session()
+        self._state = "ready"
+        self._tray.set_state("ready", self._settings.model_file.replace(".tzf", ""))
+        play_cue("cancel", self._settings.sound_cues)
+        self._pill.show_state(
+            "cancelled", tr(self._settings.ui_lang, "pill_cancelled"), auto_hide_ms=700
+        )
+
+    def _on_partial_text(self, text: str) -> None:
+        if self._state in ("listening", "refining"):
+            self._latest_text = text
+            self._pill.set_preview(text)
+
+    def _on_final_text(self, text: str) -> None:
+        self._finalize_timeout.stop()
+        if self._cancelled:
+            self._cancelled = False
+            self._state = "ready"
+            return
+        self._finish_with_text(text or self._latest_text)
+
+    def _on_finalize_timeout(self) -> None:
+        if self._state == "refining":
+            self._finish_with_text(self._latest_text)
+
+    def _finish_with_text(self, raw_text: str) -> None:
+        lang = self._settings.ui_lang
+        final = apply_text_polish(raw_text.strip(), self._settings)
+        self._state = "ready"
+        self._tray.set_state("ready", self._settings.model_file.replace(".tzf", ""))
+
+        if not final:
+            self._pill.show_state("cancelled", tr(lang, "pill_empty"), auto_hide_ms=900)
+            return
+
+        inject_text(
+            final,
+            auto_paste=self._settings.auto_paste,
+            restore_clipboard=self._settings.restore_clipboard,
+        )
+        append_history(final, self._settings.model_file, self._settings.lang)
+        play_cue("done", self._settings.sound_cues)
+        done_label = tr(lang, "pill_done" if self._settings.auto_paste else "pill_copied")
+        self._pill.show_state("done", done_label, preview_text="", auto_hide_ms=760)
+
+    def _on_tray_toggle(self) -> None:
+        if self._state == "listening":
+            self.stop_dictation()
+        else:
+            self.start_dictation()
+
+    def _on_model_selected(self, model_file: str) -> None:
+        info = find_model(model_file)
+        self._settings.model_file = model_file
+        if self._settings.lang not in info["langs"]:
+            self._settings.lang = info["default_lang"]
+        save_settings(self._settings)
+        self._tray.update_settings(self._settings)
+        if self._engine.is_ready and model_exists(model_file):
+            self._engine.load_model(model_file)
+
+    def _on_ui_lang_selected(self, code: str) -> None:
+        self._settings.ui_lang = code
+        save_settings(self._settings)
+        self._apply_theme_and_layout()
+
+    def _on_pill_moved(self, x: int, y: int) -> None:
+        self._settings.pill_position = "custom"
+        self._settings.pill_x = x
+        self._settings.pill_y = y
+        save_settings(self._settings)
+
+    def show_settings(self) -> None:
+        if self._settings_dlg is not None and self._settings_dlg.isVisible():
+            self._settings_dlg.raise_()
+            self._settings_dlg.activateWindow()
+            return
+        dlg = SettingsDialog(self._settings)
+        dlg.settings_saved.connect(self._on_settings_saved)
+        self._settings_dlg = dlg
+        dlg.exec()
+        self._settings_dlg = None
+
+    def _on_settings_saved(self, new_settings: Settings) -> None:
+        prev_model = self._settings.model_file
+        self._settings = new_settings
+        save_settings(self._settings)
+        self._apply_theme_and_layout()
+        self._hotkeys.configure(self._settings.hotkey, self._settings.recording_mode)
+        if new_settings.model_file != prev_model and self._engine.is_ready:
+            self._engine.load_model(new_settings.model_file)
+
+    def show_history(self) -> None:
+        if self._history_dlg is not None and self._history_dlg.isVisible():
+            self._history_dlg.raise_()
+            self._history_dlg.activateWindow()
+            return
+        dlg = HistoryDialog(self._settings)
+        self._history_dlg = dlg
+        dlg.exec()
+        self._history_dlg = None
+
+    def quit(self) -> None:
+        self._hotkeys.stop()
+        self._mic.stop()
+        self._engine.shutdown()
+        self._server.stop()
+        self._tray.hide()
+        self._app.quit()
+
+
+def main() -> int:
+    ensure_data_dir()
+    lock = QLockFile(str(DATA_DIR / "tinyasr_desktop.lock"))
+    lock.setStaleLockTime(0)
+    if not lock.tryLock(100):
+        return 0
+
+    app = QApplication(sys.argv)
+    app.setApplicationName(APP_NAME)
+    app.setQuitOnLastWindowClosed(False)
+
+    controller = DictationController(app)
+    app.aboutToQuit.connect(controller.quit)
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
