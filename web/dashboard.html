@@ -804,6 +804,13 @@
             <span class="row-title" data-i18n="preview_row"></span>
             <button class="pill-btn" id="btn-preview" data-i18n="btn_preview_pill"></button>
           </div>
+          <div class="g-row">
+            <div class="row-meta">
+              <span class="row-title" data-i18n="update_lbl"></span>
+              <span class="row-sub" id="update-status-text">v1.0.0</span>
+            </div>
+            <button class="soft-btn" id="btn-check-update" data-i18n="update_check"></button>
+          </div>
         </div>
 
         <div class="group-label" data-i18n="file_drop_lbl"></div>
@@ -1072,6 +1079,15 @@ const I18N = {
     btn_download: "دانلود", dl_done_toast: "مدل دانلود شد",
     export_all_txt: "خروجی TXT همه",
     exported_toast: "خروجی ذخیره شد",
+    update_lbl: "نسخه و به‌روزرسانی",
+    update_check: "بررسی نسخه جدید",
+    update_checking: "در حال بررسی...",
+    update_latest: "به‌روز هستید",
+    update_available: "نسخه جدید موجود است",
+    update_now: "به‌روزرسانی",
+    update_updating: "در حال دریافت...",
+    update_done: "به‌روزرسانی انجام شد. برنامه را مجدد باز کنید.",
+    update_error: "خطا در بررسی نسخه",
   },
   en: {
     dir: "ltr",
@@ -1129,6 +1145,15 @@ const I18N = {
     btn_download: "Download", dl_done_toast: "Model downloaded",
     export_all_txt: "Export all TXT",
     exported_toast: "Exported",
+    update_lbl: "Version & updates",
+    update_check: "Check for updates",
+    update_checking: "Checking...",
+    update_latest: "Up to date",
+    update_available: "Update available",
+    update_now: "Update now",
+    update_updating: "Updating...",
+    update_done: "Updated. Please restart SpeakDrop.",
+    update_error: "Update check failed",
   },
   ar: {
     dir: "rtl",
@@ -1181,6 +1206,15 @@ const I18N = {
     btn_download: "تنزيل", dl_done_toast: "تم تنزيل النموذج",
     export_all_txt: "تصدير TXT للكل",
     exported_toast: "تم التصدير",
+    update_lbl: "الإصدار والتحديثات",
+    update_check: "التحقق من التحديثات",
+    update_checking: "جاري التحقق...",
+    update_latest: "محدّث بالكامل",
+    update_available: "يتوفر تحديث جديد",
+    update_now: "تحديث الآن",
+    update_updating: "جاري التحديث...",
+    update_done: "تم التحديث. أعد تشغيل التطبيق.",
+    update_error: "تعذر التحقق من التحديث",
   },
   ru: {
     dir: "ltr",
@@ -1233,6 +1267,15 @@ const I18N = {
     btn_download: "Скачать", dl_done_toast: "Модель скачана",
     export_all_txt: "Экспорт TXT",
     exported_toast: "Экспортировано",
+    update_lbl: "Версия и обновления",
+    update_check: "Проверить обновления",
+    update_checking: "Проверка...",
+    update_latest: "Установлена последняя версия",
+    update_available: "Доступно обновление",
+    update_now: "Обновить",
+    update_updating: "Обновление...",
+    update_done: "Обновлено. Перезапустите приложение.",
+    update_error: "Ошибка проверки обновлений",
   },
   de: {
     dir: "ltr",
@@ -1285,6 +1328,15 @@ const I18N = {
     btn_download: "Laden", dl_done_toast: "Modell heruntergeladen",
     export_all_txt: "Alle als TXT",
     exported_toast: "Exportiert",
+    update_lbl: "Version & Updates",
+    update_check: "Nach Updates suchen",
+    update_checking: "Wird geprüft...",
+    update_latest: "Aktuell",
+    update_available: "Update verfügbar",
+    update_now: "Jetzt aktualisieren",
+    update_updating: "Wird aktualisiert...",
+    update_done: "Aktualisiert. Bitte neu starten.",
+    update_error: "Update-Prüfung fehlgeschlagen",
   },
 };
 
@@ -1305,9 +1357,10 @@ let state = {
     pill_position: "bottom-center", mic_device: null, auto_paste: true,
     sound_cues: false, sound_pack: "wood", sound_volume: 45, start_with_windows: false, polish_enabled: false, polish_rules: []
   },
-  models: [], mics: [], history: [], engine_state: "ready", system_dark: false,
+  models: [], mics: [], history: [], engine_state: "ready", system_dark: false, app_version: "1.0.0",
 };
 let capturing = false;
+let updateState = { status: "idle", version: "" };
 
 const t = k => (I18N[state.settings.ui_lang] || I18N.en)[k] || I18N.en[k] || k;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
@@ -1393,6 +1446,7 @@ function renderAll() {
   document.getElementById("ov-hotkey").innerHTML = keycaps(s.hotkey);
   const am = state.models.find(m => m.file === s.model_file);
   document.getElementById("ov-model").textContent = am ? am.label : s.model_file;
+  renderUpdateRow();
   renderRows(document.getElementById("ov-recent"), (state.history || []).slice(0, 4));
 
   document.getElementById("style-grid").innerHTML = STYLES.map(st => {
@@ -1650,6 +1704,54 @@ window.__onFileProgress = raw => {
 
 window.__toast = msg => toast(msg === "Exported" ? t("exported_toast") : msg);
 
+function renderUpdateRow() {
+  const txt = document.getElementById("update-status-text");
+  const btn = document.getElementById("btn-check-update");
+  if (!txt || !btn) return;
+  const ver = state.app_version || "1.0.0";
+  const st = updateState.status;
+  if (st === "checking") {
+    txt.textContent = `v${ver} · ${t("update_checking")}`;
+    btn.textContent = t("update_checking");
+    btn.disabled = true;
+  } else if (st === "available") {
+    txt.textContent = `v${ver} → ${updateState.version} · ${t("update_available")}`;
+    btn.textContent = t("update_now");
+    btn.disabled = false;
+  } else if (st === "updating") {
+    txt.textContent = t("update_updating");
+    btn.textContent = t("update_updating");
+    btn.disabled = true;
+  } else if (st === "latest") {
+    txt.textContent = `v${ver} · ${t("update_latest")}`;
+    btn.textContent = t("update_check");
+    btn.disabled = false;
+  } else if (st === "updated") {
+    txt.textContent = t("update_done");
+    btn.textContent = t("update_check");
+    btn.disabled = false;
+  } else if (st === "error") {
+    txt.textContent = updateState.message ? `${t("update_error")} (${updateState.message})` : t("update_error");
+    btn.textContent = t("update_check");
+    btn.disabled = false;
+  } else {
+    txt.textContent = `v${ver}`;
+    btn.textContent = t("update_check");
+    btn.disabled = false;
+  }
+}
+
+window.__onUpdateStatus = raw => {
+  try {
+    const d = JSON.parse(raw);
+    updateState = d || { status: "idle" };
+    renderUpdateRow();
+    if (d.status === "latest") toast(t("update_latest"));
+    if (d.status === "updated") toast(t("update_done"));
+    if (d.status === "error") toast(t("update_error"));
+  } catch (e) { console.error(e); }
+};
+
 function doCopy(txt) { bridge?.copyText(txt); toast(t("copied")); }
 
 // Nav
@@ -1699,6 +1801,17 @@ document.getElementById("sw-polish").onclick = () => { sendPatch({ polish_enable
 
 document.getElementById("btn-preview").onclick = () => bridge?.previewPill();
 document.getElementById("btn-preview-app").onclick = () => bridge?.previewPill();
+document.getElementById("btn-check-update").onclick = () => {
+  if (updateState.status === "available") {
+    updateState = { status: "updating" };
+    renderUpdateRow();
+    bridge?.applyUpdate();
+  } else {
+    updateState = { status: "checking" };
+    renderUpdateRow();
+    bridge?.checkUpdate();
+  }
+};
 document.getElementById("btn-reset-pos").onclick = () => { sendPatch({ pill_position: "bottom-center" }); moveFlyingPill(); };
 document.getElementById("btn-clear-history").onclick = () => { bridge?.clearHistory(); state.history = []; renderAll(); };
 document.getElementById("history-search").oninput = renderHistory;

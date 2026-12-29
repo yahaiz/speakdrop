@@ -16,6 +16,7 @@ from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QFileDialog
 
+from app import __version__
 from app.audio import list_input_devices
 from app.config import (
     AVAILABLE_MODELS,
@@ -72,10 +73,20 @@ class _DashboardBridge(QObject):
     export_history_requested = Signal(str, int)  # fmt ("txt"|"srt"), index (-1 = all)
     transcribe_file_requested = Signal(str)
     pick_file_requested = Signal()
+    check_update_requested = Signal()
+    apply_update_requested = Signal()
 
     @Slot()
     def requestState(self) -> None:  # noqa: N802
         self.state_requested.emit()
+
+    @Slot()
+    def checkUpdate(self) -> None:  # noqa: N802
+        self.check_update_requested.emit()
+
+    @Slot()
+    def applyUpdate(self) -> None:  # noqa: N802
+        self.apply_update_requested.emit()
 
     @Slot(str)
     def downloadModel(self, model_file: str) -> None:  # noqa: N802
@@ -140,6 +151,8 @@ class WebDashboardWindow(QWebEngineView):
     start_dictation_requested = Signal()
     download_model_requested = Signal(str)
     transcribe_file_requested = Signal(str)
+    check_update_requested = Signal()
+    apply_update_requested = Signal()
 
     def __init__(self, dashboard_url: str, settings: Settings, engine_state: str = "ready", parent=None) -> None:  # noqa: ANN001
         super().__init__(parent)
@@ -164,6 +177,8 @@ class WebDashboardWindow(QWebEngineView):
         self._bridge.export_history_requested.connect(self._on_export_history)
         self._bridge.pick_file_requested.connect(self._on_pick_file)
         self._bridge.transcribe_file_requested.connect(self.transcribe_file_requested.emit)
+        self._bridge.check_update_requested.connect(self.check_update_requested.emit)
+        self._bridge.apply_update_requested.connect(self.apply_update_requested.emit)
         self._channel.registerObject("dashboard", self._bridge)
         self.page().setWebChannel(self._channel)
 
@@ -231,6 +246,10 @@ class WebDashboardWindow(QWebEngineView):
     def push_toast(self, message: str) -> None:
         self.page().runJavaScript(f"window.__toast && window.__toast({json.dumps(message)});")
 
+    def push_update_status(self, payload: dict) -> None:
+        raw = json.dumps(payload, ensure_ascii=False)
+        self.page().runJavaScript(f"window.__onUpdateStatus && window.__onUpdateStatus({json.dumps(raw)});")
+
     def _sync_native_titlebar_theme(self) -> None:
         """Match Windows 11 native titlebar light/dark mode to the dashboard theme."""
         try:
@@ -269,6 +288,7 @@ class WebDashboardWindow(QWebEngineView):
             "history": load_history(),
             "engine_state": self._engine_state,
             "system_dark": detect_windows_dark(),
+            "app_version": __version__,
         }
 
     def push_state(self) -> None:

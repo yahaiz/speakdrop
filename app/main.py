@@ -37,6 +37,7 @@ from app.server import LocalAssetServer
 from app.ui.pill import FloatingPill
 from app.ui.tray import TrayController
 from app.ui.web_dashboard import WebDashboardWindow
+from app.updater import AppUpdater
 
 
 class DictationController(QObject):
@@ -61,6 +62,7 @@ class DictationController(QObject):
 
         self._engine = TinyASRWasmEngine(self._server.engine_url, self)
         self._downloader = ModelDownloader(parent=self)
+        self._updater = AppUpdater(parent=self)
         self._mic = MicRecorder(self)
         self._hotkeys = GlobalHotkeyManager(self)
         self._pill = FloatingPill()
@@ -96,6 +98,8 @@ class DictationController(QObject):
         self._downloader.progress.connect(self._on_dl_progress)
         self._downloader.finished.connect(self._on_dl_finished)
         self._downloader.failed.connect(self._on_dl_failed)
+        self._updater.update_checked.connect(self._on_update_checked)
+        self._updater.update_finished.connect(self._on_update_finished)
         self._file_decoded.connect(
             lambda pcm: self._engine.transcribe_pcm_file(
                 self._settings.model_file, self._settings.lang, pcm
@@ -350,6 +354,8 @@ class DictationController(QObject):
             self._dashboard.start_dictation_requested.connect(self._on_tray_toggle)
             self._dashboard.download_model_requested.connect(self._on_download_model)
             self._dashboard.transcribe_file_requested.connect(self._on_transcribe_file)
+            self._dashboard.check_update_requested.connect(self._updater.check)
+            self._dashboard.apply_update_requested.connect(self._updater.apply_update)
         if page is not None:
             self._dashboard.switch_tab(page)
         self._dashboard.show()
@@ -373,6 +379,16 @@ class DictationController(QObject):
     def _on_dl_failed(self, model_file: str, err: str) -> None:
         if self._dashboard is not None:
             self._dashboard.push_download_progress(model_file, 0, 0, status="error", err=err)
+
+    def _on_update_checked(self, payload: dict) -> None:
+        if self._dashboard is not None:
+            self._dashboard.push_update_status(payload)
+
+    def _on_update_finished(self, ok: bool, message: str) -> None:
+        if self._dashboard is not None:
+            self._dashboard.push_update_status(
+                {"status": "updated" if ok else "error", "message": message}
+            )
 
     def _on_transcribe_file(self, path: str) -> None:
         name = Path(path).name

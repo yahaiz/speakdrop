@@ -10,6 +10,7 @@ from app.hotkeys import format_hotkey_display
 from app.i18n import STRINGS, UI_LANGUAGES, is_rtl, tr
 from app.ui.pill import _Spring
 from app.ui.theme import PILL_STYLES, PILL_STYLE_ORDER
+from app.updater import is_newer_version
 
 
 class TestConfig(unittest.TestCase):
@@ -151,6 +152,14 @@ class TestExportFormatting(unittest.TestCase):
         srt = format_srt({"text": "تست ساده"})
         self.assertTrue(srt.startswith("1\n00:00:00,000 --> "))
         self.assertIn("تست ساده", srt)
+
+
+class TestUpdater(unittest.TestCase):
+    def test_is_newer_version(self) -> None:
+        self.assertTrue(is_newer_version("1.1.0", "1.0.0"))
+        self.assertTrue(is_newer_version("v1.0.1", "1.0.0"))
+        self.assertFalse(is_newer_version("1.0.0", "1.0.0"))
+        self.assertFalse(is_newer_version("v0.9.9", "1.0.0"))
 
 
 if __name__ == "__main__":
