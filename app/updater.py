@@ -73,6 +73,7 @@ class AppUpdater(QObject):
     """Checks GitHub Releases and runs the official Setup installer silently (or git pull in dev)."""
 
     update_checked = Signal(dict)
+    update_progress = Signal(int, int)  # done, total
     update_finished = Signal(bool, str)  # ok, message
     restart_requested = Signal()  # emitted after launching silent Setup so the app exits cleanly
 
@@ -170,11 +171,19 @@ class AppUpdater(QObject):
                 headers={"User-Agent": f"SpeakDrop/{__version__}"},
             )
             with urllib.request.urlopen(req, timeout=120) as resp, open(setup_path, "wb") as out:
+                total = int(resp.headers.get("Content-Length") or 0)
+                done = 0
+                last_pct = -1
                 while True:
                     chunk = resp.read(256 * 1024)
                     if not chunk:
                         break
                     out.write(chunk)
+                    done += len(chunk)
+                    pct = int((done / total) * 100) if total > 0 else 0
+                    if pct != last_pct or (total > 0 and done >= total):
+                        last_pct = pct
+                        self.update_progress.emit(done, total)
 
             if self._latest_setup_sha256 and not verify_sha256(setup_path, self._latest_setup_sha256):
                 try:

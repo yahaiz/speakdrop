@@ -127,19 +127,28 @@ class WebDashboardWindow(QObject):
             clear_history()
             self.push_state()
         elif action == "deleteHistoryItem":
-            try:
-                idx = int(payload.get("index", -1))
-            except (TypeError, ValueError):
-                return
-            delete_history_item(idx)
-            self.push_state()
-        elif action == "exportHistory":
-            fmt = str(payload.get("fmt") or "txt")
+            item_id = str(payload.get("id") or "") or None
             try:
                 idx = int(payload.get("index", -1))
             except (TypeError, ValueError):
                 idx = -1
-            self._on_export_history(fmt, idx)
+            delete_history_item(idx, item_id=item_id)
+            self.push_state()
+        elif action == "exportHistory":
+            fmt = str(payload.get("fmt") or "txt")
+            item_id = str(payload.get("id") or "") or None
+            try:
+                idx = int(payload.get("index", -1))
+            except (TypeError, ValueError):
+                idx = -1
+            self._on_export_history(fmt, idx, item_id=item_id)
+        elif action == "refreshMics":
+            self.push_state()
+        elif action == "openUrl":
+            import webbrowser
+            target = str(payload.get("url") or "")
+            if target.startswith("https://"):
+                webbrowser.open(target)
         elif action == "downloadModel":
             mf = str(payload.get("model_file") or "")
             if mf:
@@ -210,17 +219,18 @@ class WebDashboardWindow(QObject):
         if path:
             self.transcribe_file_requested.emit(path)
 
-    def _on_export_history(self, fmt: str, index: int) -> None:
+    def _on_export_history(self, fmt: str, index: int, item_id: str | None = None) -> None:
         items = load_history()
         if not items:
             return
+        matched = next((it for it in items if item_id and it.get("id") == item_id), None)
         if fmt == "srt":
-            entry = items[index] if 0 <= index < len(items) else items[0]
+            entry = matched if matched is not None else (items[index] if 0 <= index < len(items) else items[0])
             content = format_srt(entry)
             default_name = "transcript.srt"
             filt = "SubRip Subtitle (*.srt)"
         else:
-            subset = [items[index]] if 0 <= index < len(items) else items
+            subset = [matched] if matched is not None else ([items[index]] if 0 <= index < len(items) else items)
             content = format_txt(subset)
             default_name = "transcript.txt"
             filt = "Text file (*.txt)"
@@ -240,12 +250,14 @@ class WebDashboardWindow(QObject):
                 "file": m["file"],
                 "label": tr(lang, m["label_key"]),
                 "size_mb": m["size_mb"],
+                "langs": m["langs"],
+                "default_lang": m["default_lang"],
                 "exists": model_exists(m["file"]),
             }
             for m in AVAILABLE_MODELS
         ]
         mics = [{"id": None, "name": tr(lang, "mic_default")}] + [
-            {"id": idx, "name": name} for idx, name in list_input_devices()[:8]
+            {"id": idx, "name": name} for idx, name in list_input_devices()
         ]
         return {
             "settings": asdict(self._settings),
@@ -261,13 +273,26 @@ class WebDashboardWindow(QObject):
         self._server.publish("dashboard", {"cmd": "state", "data": self._build_payload()})
 
     def push_download_progress(
-        self, model_file: str, done: int, total: int, status: str = "downloading", err: str = ""
+        self,
+        model_file: str,
+        done: int,
+        total: int,
+        status: str = "downloading",
+        err: str = "",
+        kind: str = "model",
     ) -> None:
         self._server.publish(
             "dashboard",
             {
                 "cmd": "downloadProgress",
-                "data": {"model": model_file, "done": done, "total": total, "status": status, "error": err},
+                "data": {
+                    "model": model_file,
+                    "done": done,
+                    "total": total,
+                    "status": status,
+                    "error": err,
+                    "kind": kind,
+                },
             },
         )
 

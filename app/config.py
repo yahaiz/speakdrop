@@ -7,6 +7,7 @@ import os
 import re
 import sys
 import time
+import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -166,6 +167,7 @@ def append_history(
         return load_history()
     items = load_history()
     entry: dict[str, Any] = {
+        "id": uuid.uuid4().hex[:12],
         "text": cleaned,
         "model": model_file,
         "lang": lang,
@@ -179,8 +181,12 @@ def append_history(
     return _save_history(items)
 
 
-def delete_history_item(index: int) -> list[dict[str, Any]]:
+def delete_history_item(index: int, item_id: str | None = None) -> list[dict[str, Any]]:
     items = load_history()
+    if item_id:
+        filtered = [it for it in items if it.get("id") != item_id]
+        if len(filtered) != len(items):
+            return _save_history(filtered)
     if 0 <= index < len(items):
         items.pop(index)
         return _save_history(items)
@@ -273,7 +279,8 @@ def apply_text_polish(text: str, settings: Settings) -> str:
         dst = str(rule.get("to", ""))
         if rule.get("whole_word", False):
             pattern = rf"(?<![\w\u200c]){re.escape(src)}(?![\w\u200c])"
-            out = re.sub(pattern, dst, out)
+            # Use lambda so backslashes like \1 in replacement text never trigger re.error.
+            out = re.sub(pattern, lambda _m, rep=dst: rep, out)
         else:
             out = out.replace(src, dst)
     return out

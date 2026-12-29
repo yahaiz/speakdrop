@@ -112,6 +112,7 @@ class DictationController(QObject):
         self._downloader.finished.connect(self._on_dl_finished)
         self._downloader.failed.connect(self._on_dl_failed)
         self._updater.update_checked.connect(self._on_update_checked)
+        self._updater.update_progress.connect(self._on_update_progress)
         self._updater.update_finished.connect(self._on_update_finished)
         self._updater.restart_requested.connect(self.quit)
         self._file_decoded.connect(
@@ -158,15 +159,21 @@ class DictationController(QObject):
     def _on_engine_ready(self, threads: int) -> None:
         target = self._settings.model_file
         if not model_exists(target):
-            self._state = "ready"
+            self._state = "no_model"
             self._tray.set_state("error", tr(self._settings.ui_lang, "model_missing"))
+            if self._dashboard is not None:
+                self._dashboard.update_engine_state("no_model")
             return
         self._tray.set_state("loading", f"{threads}t")
+        if self._dashboard is not None:
+            self._dashboard.update_engine_state("loading")
         self._engine.load_model(target)
 
     def _on_model_loading(self, model_file: str) -> None:
         self._state = "loading"
         self._tray.set_state("loading", model_file.replace(".tzf", ""))
+        if self._dashboard is not None:
+            self._dashboard.update_engine_state("loading")
 
     def _on_model_loaded(self, model_file: str, _ms: int) -> None:
         if self._state != "listening":
@@ -289,8 +296,6 @@ class DictationController(QObject):
         final = apply_text_polish(raw_text.strip(), self._settings)
         self._state = "ready"
         self._tray.set_state("ready", self._settings.model_file.replace(".tzf", ""))
-        if self._dashboard is not None:
-            self._dashboard.refresh_history()
 
         if not final:
             self._pill.show_state("cancelled", tr(lang, "pill_empty"), auto_hide_ms=900)
@@ -319,6 +324,8 @@ class DictationController(QObject):
                 restore_clipboard=self._settings.restore_clipboard,
             )
         append_history(final, self._settings.model_file, self._settings.lang)
+        if self._dashboard is not None:
+            self._dashboard.refresh_history()
         play_cue(
             "done",
             self._settings.sound_cues,
@@ -390,34 +397,42 @@ class DictationController(QObject):
 
     def _on_dl_progress(self, model_file: str, done: int, total: int) -> None:
         if self._dashboard is not None:
-            self._dashboard.push_download_progress(model_file, done, total, status="downloading")
+            kind = "helper" if model_file.endswith(".gz") else "model"
+            self._dashboard.push_download_progress(model_file, done, total, status="downloading", kind=kind)
 
     def _on_dl_finished(self, model_file: str) -> None:
+        kind = "helper" if model_file.endswith(".gz") else "model"
         if self._bootstrap_queue and self._bootstrap_queue[0] == model_file:
             self._bootstrap_queue.pop(0)
             if self._bootstrap_queue:
                 self._download_next_bootstrap()
         if self._dashboard is not None:
-            self._dashboard.push_download_progress(model_file, 1, 1, status="done")
+            self._dashboard.push_download_progress(model_file, 1, 1, status="done", kind=kind)
             self._dashboard.push_state()
-        if not model_file.endswith(".gz") and self._engine.is_ready:
+        if kind == "model" and model_file == self._settings.model_file and self._engine.is_ready:
             self._engine.load_model(model_file)
 
     def _on_dl_failed(self, model_file: str, err: str) -> None:
+        kind = "helper" if model_file.endswith(".gz") else "model"
         if self._bootstrap_queue and self._bootstrap_queue[0] == model_file:
             self._bootstrap_queue.pop(0)
+            if self._bootstrap_queue:
+                self._download_next_bootstrap()
         if self._dashboard is not None:
-            self._dashboard.push_download_progress(model_file, 0, 0, status="error", err=err)
+            self._dashboard.push_download_progress(model_file, 0, 0, status="error", err=err, kind=kind)
 
     def _on_update_checked(self, payload: dict) -> None:
         if self._dashboard is not None:
             self._dashboard.push_update_status(payload)
 
+    def _on_update_progress(self, done: int, total: int) -> None:
+        if self._dashboard is not None:
+            self._dashboard.push_update_status({"status": "updating", "done": done, "total": total})
+
     def _on_update_finished(self, ok: bool, message: str) -> None:
         if self._dashboard is not None:
-            self._dashboard.push_update_status(
-                {"status": "updated" if ok else "error", "message": message}
-            )
+            status = "installing" if (ok and "Installing" in message) else ("updated" if ok else "error")
+            self._dashboard.push_update_status({"status": status, "message": message})
 
     def _on_transcribe_file(self, path: str) -> None:
         name = Path(path).name

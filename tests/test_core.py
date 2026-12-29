@@ -61,6 +61,13 @@ class TestConfig(unittest.TestCase):
         )
         self.assertEqual(apply_text_polish("ایران و یال ای", s), "ایران و یال a")
 
+    def test_text_polish_backslash_safe(self) -> None:
+        s = Settings(
+            polish_enabled=True,
+            polish_rules=[{"from": "path", "to": r"C:\1\test", "enabled": True, "whole_word": True}],
+        )
+        self.assertEqual(apply_text_polish("open path now", s), r"open C:\1\test now")
+
     def test_text_polish_longer_rule_precedence(self) -> None:
         s = Settings(
             polish_enabled=True,
