@@ -1,19 +1,17 @@
-"""Modern HTML/CSS/JS Dashboard hosted inside QWebEngineView with QWebChannel sync."""
+"""Modern HTML/CSS/JS Dashboard hosted in a lightweight Windows Edge WebView2 subprocess."""
 
 from __future__ import annotations
 
 import copy
-import ctypes
 import json
+import subprocess
 import sys
 import winreg
 from dataclasses import asdict
-
 from pathlib import Path
+from typing import Any
 
-from PySide6.QtCore import QObject, QUrl, Signal, Slot
-from PySide6.QtWebChannel import QWebChannel
-from PySide6.QtWebEngineWidgets import QWebEngineView
+from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QFileDialog
 
 from app import __version__
@@ -31,8 +29,8 @@ from app.config import (
 )
 from app.i18n import tr
 from app.injector import copy_text
+from app.server import LocalAssetServer
 from app.ui.theme import detect_windows_dark
-from app.ui.tray import build_tray_icon
 
 STARTUP_REG_PATH = r"Software\Microsoft\Windows\CurrentVersion\Run"
 STARTUP_APP_NAME = "SpeakDrop"
@@ -49,13 +47,7 @@ def _set_windows_startup(enabled: bool) -> None:
                 if getattr(sys, "frozen", False)
                 else f'"{sys.executable}" "{sys.argv[0]}" --tray'
             )
-            winreg.SetValueEx(
-                key,
-                STARTUP_APP_NAME,
-                0,
-                winreg.REG_SZ,
-                cmd,
-            )
+            winreg.SetValueEx(key, STARTUP_APP_NAME, 0, winreg.REG_SZ, cmd)
         else:
             try:
                 winreg.DeleteValue(key, STARTUP_APP_NAME)
@@ -66,89 +58,15 @@ def _set_windows_startup(enabled: bool) -> None:
         pass
 
 
-class _DashboardBridge(QObject):
-    state_requested = Signal()
-    settings_patched = Signal(dict)
-    preview_requested = Signal()
-    preview_sound_requested = Signal(str)
-    start_requested = Signal()
-    history_cleared = Signal()
-    download_model_requested = Signal(str)
-    delete_history_requested = Signal(int)
-    export_history_requested = Signal(str, int)  # fmt ("txt"|"srt"), index (-1 = all)
-    transcribe_file_requested = Signal(str)
-    pick_file_requested = Signal()
-    check_update_requested = Signal()
-    apply_update_requested = Signal()
-
-    @Slot()
-    def requestState(self) -> None:  # noqa: N802
-        self.state_requested.emit()
-
-    @Slot()
-    def checkUpdate(self) -> None:  # noqa: N802
-        self.check_update_requested.emit()
-
-    @Slot()
-    def applyUpdate(self) -> None:  # noqa: N802
-        self.apply_update_requested.emit()
-
-    @Slot(str)
-    def downloadModel(self, model_file: str) -> None:  # noqa: N802
-        if model_file:
-            self.download_model_requested.emit(model_file)
-
-    @Slot(int)
-    def deleteHistoryItem(self, index: int) -> None:  # noqa: N802
-        self.delete_history_requested.emit(index)
-
-    @Slot(str, int)
-    def exportHistory(self, fmt: str, index: int) -> None:  # noqa: N802
-        self.export_history_requested.emit(fmt, index)
-
-    @Slot()
-    def pickMediaFile(self) -> None:  # noqa: N802
-        self.pick_file_requested.emit()
-
-    @Slot(str)
-    def transcribeFilePath(self, path: str) -> None:  # noqa: N802
-        if path:
-            self.transcribe_file_requested.emit(path)
-
-    @Slot(str)
-    def updateSettings(self, raw_json: str) -> None:  # noqa: N802
-        try:
-            patch = json.loads(raw_json)
-            if isinstance(patch, dict):
-                self.settings_patched.emit(patch)
-        except Exception:
-            pass
-
-    @Slot()
-    def previewPill(self) -> None:  # noqa: N802
-        self.preview_requested.emit()
-
-    @Slot(str)
-    def previewSound(self, kind: str) -> None:  # noqa: N802
-        self.preview_sound_requested.emit(kind or "start")
-
-    @Slot()
-    def startDictation(self) -> None:  # noqa: N802
-        self.start_requested.emit()
-
-    @Slot(str)
-    def copyText(self, text: str) -> None:  # noqa: N802
-        if text:
-            copy_text(text)
-
-    @Slot()
-    def clearHistory(self) -> None:  # noqa: N802
-        clear_history()
-        self.history_cleared.emit()
+def _build_dashboard_cmd(url: str, title: str, dark: bool) -> list[str]:
+    args = ["--webview-dashboard", url, title, "1" if dark else "0"]
+    if getattr(sys, "frozen", False):
+        return [sys.executable, *args]
+    return [sys.executable, sys.argv[0], *args]
 
 
-class WebDashboardWindow(QWebEngineView):
-    """Sleek web-based control center window (HTML/CSS/JS over QWebEngineView)."""
+class WebDashboardWindow(QObject):
+    """Controller for the native WebView2 dashboard subprocess (zero QtWebEngine)."""
 
     settings_changed = Signal(object)  # Settings
     preview_pill_requested = Signal()
@@ -158,67 +76,139 @@ class WebDashboardWindow(QWebEngineView):
     transcribe_file_requested = Signal(str)
     check_update_requested = Signal()
     apply_update_requested = Signal()
+    _action_received = Signal(str, dict)  # marshal HTTP thread callbacks onto Qt main thread
 
-    def __init__(self, dashboard_url: str, settings: Settings, engine_state: str = "ready", parent=None) -> None:  # noqa: ANN001
+    def __init__(
+        self,
+        server: LocalAssetServer,
+        settings: Settings,
+        engine_state: str = "ready",
+        parent: QObject | None = None,
+    ) -> None:
         super().__init__(parent)
+        self._server = server
         self._settings = copy.deepcopy(settings)
         self._engine_state = engine_state
-        self.setAcceptDrops(True)
-        self.setWindowTitle(tr(settings.ui_lang, "app_name"))
-        self.setWindowIcon(build_tray_icon("ready"))
-        self.setMinimumSize(860, 580)
-        self.resize(980, 660)
+        self._proc: subprocess.Popen | None = None
+        self._pending_tab: str | None = None
 
-        self._channel = QWebChannel(self.page())
-        self._bridge = _DashboardBridge(self)
-        self._bridge.state_requested.connect(self.push_state)
-        self._bridge.settings_patched.connect(self._on_patch)
-        self._bridge.preview_requested.connect(self.preview_pill_requested.emit)
-        self._bridge.preview_sound_requested.connect(self.preview_sound_requested.emit)
-        self._bridge.start_requested.connect(self.start_dictation_requested.emit)
-        self._bridge.history_cleared.connect(self.push_state)
-        self._bridge.download_model_requested.connect(self.download_model_requested.emit)
-        self._bridge.delete_history_requested.connect(self._on_delete_history)
-        self._bridge.export_history_requested.connect(self._on_export_history)
-        self._bridge.pick_file_requested.connect(self._on_pick_file)
-        self._bridge.transcribe_file_requested.connect(self.transcribe_file_requested.emit)
-        self._bridge.check_update_requested.connect(self.check_update_requested.emit)
-        self._bridge.apply_update_requested.connect(self.apply_update_requested.emit)
-        self._channel.registerObject("dashboard", self._bridge)
-        self.page().setWebChannel(self._channel)
+        self._action_received.connect(self._handle_action)
+        self._server.set_handler("dashboard", self._on_http_action)
 
-        self._sync_native_titlebar_theme()
-        self.load(QUrl(dashboard_url))
+    def _use_dark_titlebar(self) -> bool:
+        theme = self._settings.theme
+        return theme == "dark" or (theme == "system" and detect_windows_dark())
 
-    def dragEnterEvent(self, event) -> None:  # noqa: ANN001
-        if event.mimeData().hasUrls():
-            event.acceptProposedAction()
-            return
-        super().dragEnterEvent(event)
+    def _on_http_action(self, action: str, payload: dict[str, Any]) -> None:
+        self._action_received.emit(action, payload)
 
-    def dropEvent(self, event) -> None:  # noqa: ANN001
-        urls = event.mimeData().urls()
-        if urls:
-            local = urls[0].toLocalFile()
-            if local:
-                self.transcribe_file_requested.emit(local)
-                event.acceptProposedAction()
+    def _handle_action(self, action: str, payload: dict[str, Any]) -> None:
+        if action == "requestState":
+            self.push_state()
+            if self._pending_tab:
+                tab = self._pending_tab
+                self._pending_tab = None
+                self._server.publish("dashboard", {"cmd": "switchTab", "name": tab})
+        elif action == "updateSettings":
+            patch = payload.get("patch") if isinstance(payload.get("patch"), dict) else payload
+            if isinstance(patch, dict):
+                self._on_patch(patch)
+        elif action == "previewPill":
+            self.preview_pill_requested.emit()
+        elif action == "previewSound":
+            self.preview_sound_requested.emit(str(payload.get("kind") or "start"))
+        elif action == "startDictation":
+            self.start_dictation_requested.emit()
+        elif action == "copyText":
+            txt = str(payload.get("text") or "")
+            if txt:
+                copy_text(txt)
+        elif action == "clearHistory":
+            clear_history()
+            self.push_state()
+        elif action == "deleteHistoryItem":
+            try:
+                idx = int(payload.get("index", -1))
+            except (TypeError, ValueError):
                 return
-        super().dropEvent(event)
+            delete_history_item(idx)
+            self.push_state()
+        elif action == "exportHistory":
+            fmt = str(payload.get("fmt") or "txt")
+            try:
+                idx = int(payload.get("index", -1))
+            except (TypeError, ValueError):
+                idx = -1
+            self._on_export_history(fmt, idx)
+        elif action == "downloadModel":
+            mf = str(payload.get("model_file") or "")
+            if mf:
+                self.download_model_requested.emit(mf)
+        elif action == "pickMediaFile":
+            self._on_pick_file()
+        elif action == "transcribeFilePath":
+            p = str(payload.get("path") or "")
+            if p:
+                self.transcribe_file_requested.emit(p)
+        elif action == "checkUpdate":
+            self.check_update_requested.emit()
+        elif action == "applyUpdate":
+            self.apply_update_requested.emit()
+
+    def show(self) -> None:
+        if self._proc is None or self._proc.poll() is not None:
+            creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            title = tr(self._settings.ui_lang, "app_name")
+            cmd = _build_dashboard_cmd(
+                self._server.dashboard_url,
+                title,
+                self._use_dark_titlebar(),
+            )
+            self._proc = subprocess.Popen(
+                cmd,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=creationflags,
+            )
+        else:
+            self._server.publish("dashboard_host", {"cmd": "show"})
+
+    def raise_(self) -> None:
+        pass
+
+    def activateWindow(self) -> None:  # noqa: N802
+        pass
+
+    def hide(self) -> None:
+        self._server.publish("dashboard_host", {"cmd": "hide"})
+
+    def shutdown(self) -> None:
+        self._server.publish("dashboard_host", {"cmd": "shutdown"})
+        if self._proc and self._proc.poll() is None:
+            try:
+                if self._proc.stdin:
+                    self._proc.stdin.close()
+            except Exception:
+                pass
+            try:
+                self._proc.wait(timeout=3)
+            except Exception:
+                try:
+                    self._proc.terminate()
+                    self._proc.wait(timeout=2)
+                except Exception:
+                    pass
 
     def _on_pick_file(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
-            self,
+            None,
             "Select audio or video file",
             "",
-            "Media files (*.mp3 *.wav *.m4a *.ogg *.flac *.aac *.opus *.mp4 *.webm *.mkv *.mov);;All files (*.*)",
+            "Media files (*.wav *.mp3 *.m4a *.ogg *.flac *.aac *.opus *.mp4 *.webm *.mkv *.mov);;All files (*.*)",
         )
         if path:
             self.transcribe_file_requested.emit(path)
-
-    def _on_delete_history(self, index: int) -> None:
-        delete_history_item(index)
-        self.push_state()
 
     def _on_export_history(self, fmt: str, index: int) -> None:
         items = load_history()
@@ -235,44 +225,15 @@ class WebDashboardWindow(QWebEngineView):
             default_name = "transcript.txt"
             filt = "Text file (*.txt)"
 
-        save_path, _ = QFileDialog.getSaveFileName(self, "Export transcript", default_name, filt)
+        save_path, _ = QFileDialog.getSaveFileName(None, "Export transcript", default_name, filt)
         if save_path:
-            Path(save_path).write_text(content, encoding="utf-8")
-            self.push_toast("Exported")
+            try:
+                Path(save_path).write_text(content, encoding="utf-8")
+                self.push_toast("Exported")
+            except OSError as exc:
+                self.push_toast(str(exc))
 
-    def push_download_progress(self, model_file: str, done: int, total: int, status: str = "downloading", err: str = "") -> None:
-        payload = json.dumps({"model": model_file, "done": done, "total": total, "status": status, "error": err}, ensure_ascii=False)
-        self.page().runJavaScript(f"window.__onDownloadProgress && window.__onDownloadProgress({json.dumps(payload)});")
-
-    def push_file_progress(self, pct: float, status: str = "running", name: str = "", err: str = "") -> None:
-        payload = json.dumps({"pct": pct, "status": status, "name": name, "error": err}, ensure_ascii=False)
-        self.page().runJavaScript(f"window.__onFileProgress && window.__onFileProgress({json.dumps(payload)});")
-
-    def push_toast(self, message: str) -> None:
-        self.page().runJavaScript(f"window.__toast && window.__toast({json.dumps(message)});")
-
-    def push_update_status(self, payload: dict) -> None:
-        raw = json.dumps(payload, ensure_ascii=False)
-        self.page().runJavaScript(f"window.__onUpdateStatus && window.__onUpdateStatus({json.dumps(raw)});")
-
-    def _sync_native_titlebar_theme(self) -> None:
-        """Match Windows 11 native titlebar light/dark mode to the dashboard theme."""
-        try:
-            theme = self._settings.theme
-            use_dark = theme == "dark" or (theme == "system" and detect_windows_dark())
-            hwnd = int(self.winId())
-            val = ctypes.c_int(1 if use_dark else 0)
-            ctypes.windll.dwmapi.DwmSetWindowAttribute(
-                hwnd, 20, ctypes.byref(val), ctypes.sizeof(val)
-            )
-        except Exception:
-            pass
-
-    def showEvent(self, event) -> None:  # noqa: ANN001
-        super().showEvent(event)
-        self._sync_native_titlebar_theme()
-
-    def _build_payload(self) -> dict:
+    def _build_payload(self) -> dict[str, Any]:
         lang = self._settings.ui_lang
         models = [
             {
@@ -297,8 +258,35 @@ class WebDashboardWindow(QWebEngineView):
         }
 
     def push_state(self) -> None:
-        raw = json.dumps(self._build_payload(), ensure_ascii=False)
-        self.page().runJavaScript(f"window.__applyState && window.__applyState({json.dumps(raw)});")
+        self._server.publish("dashboard", {"cmd": "state", "data": self._build_payload()})
+
+    def push_download_progress(
+        self, model_file: str, done: int, total: int, status: str = "downloading", err: str = ""
+    ) -> None:
+        self._server.publish(
+            "dashboard",
+            {
+                "cmd": "downloadProgress",
+                "data": {"model": model_file, "done": done, "total": total, "status": status, "error": err},
+            },
+        )
+
+    def push_file_progress(
+        self, pct: float, status: str = "running", name: str = "", err: str = ""
+    ) -> None:
+        self._server.publish(
+            "dashboard",
+            {
+                "cmd": "fileProgress",
+                "data": {"pct": pct, "status": status, "name": name, "error": err},
+            },
+        )
+
+    def push_toast(self, message: str) -> None:
+        self._server.publish("dashboard", {"cmd": "toast", "message": message})
+
+    def push_update_status(self, payload: dict[str, Any]) -> None:
+        self._server.publish("dashboard", {"cmd": "updateStatus", "data": payload})
 
     def update_engine_state(self, state: str) -> None:
         self._engine_state = state
@@ -308,9 +296,11 @@ class WebDashboardWindow(QWebEngineView):
         self.push_state()
 
     def switch_tab(self, name: str) -> None:
-        self.page().runJavaScript(f"window.__switchTab && window.__switchTab({json.dumps(name)});")
+        self._pending_tab = name
+        if self._proc is not None and self._proc.poll() is None:
+            self._server.publish("dashboard", {"cmd": "switchTab", "name": name})
 
-    def _on_patch(self, patch: dict) -> None:
+    def _on_patch(self, patch: dict[str, Any]) -> None:
         changed = False
         for k, v in patch.items():
             if k in Settings.__dataclass_fields__:
@@ -324,12 +314,12 @@ class WebDashboardWindow(QWebEngineView):
                     _set_windows_startup(bool(v))
         if changed:
             if "theme" in patch:
-                self._sync_native_titlebar_theme()
+                self._server.publish(
+                    "dashboard_host", {"cmd": "theme", "dark": self._use_dark_titlebar()}
+                )
             if "ui_lang" in patch:
-                self.setWindowTitle(tr(self._settings.ui_lang, "app_name"))
+                self._server.publish(
+                    "dashboard_host", {"cmd": "title", "title": tr(self._settings.ui_lang, "app_name")}
+                )
             self.settings_changed.emit(copy.deepcopy(self._settings))
             self.push_state()
-
-    def closeEvent(self, event) -> None:  # noqa: ANN001
-        event.ignore()
-        self.hide()

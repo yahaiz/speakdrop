@@ -4,7 +4,6 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>SpeakDrop</title>
-<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Vazirmatn:wght@400;500;600;700&display=swap');
 
@@ -1715,7 +1714,8 @@ function renderUpdateRow() {
     btn.textContent = t("update_checking");
     btn.disabled = true;
   } else if (st === "available") {
-    txt.textContent = `v${ver} → ${updateState.version} · ${t("update_available")}`;
+    const sz = updateState.size_mb > 0 ? ` (${updateState.size_mb} MB)` : "";
+    txt.textContent = `v${ver} → ${updateState.version}${sz} · ${t("update_available")}`;
     btn.textContent = t("update_now");
     btn.disabled = false;
   } else if (st === "updating") {
@@ -1842,8 +1842,46 @@ window.addEventListener("keydown", ev => {
 window.__applyState = json => { try { state = JSON.parse(json); renderAll(); } catch (e) { console.error(e); } };
 window.__switchTab = name => { document.querySelector(`.nav-btn[data-page="${name}"]`)?.click(); };
 
-if (typeof QWebChannel !== "undefined") {
-  new QWebChannel(qt.webChannelTransport, ch => { bridge = ch.objects.dashboard; bridge.requestState(); });
+const _token = new URLSearchParams(location.search).get("t") || "";
+const _tq = _token ? `?t=${encodeURIComponent(_token)}` : "";
+const _post = (action, body = {}) => fetch(`/api/dashboard/${action}${_tq}`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+}).catch(() => {});
+
+bridge = {
+  requestState: () => _post("requestState"),
+  updateSettings: raw => _post("updateSettings", { patch: JSON.parse(raw) }),
+  previewPill: () => _post("previewPill"),
+  previewSound: kind => _post("previewSound", { kind }),
+  startDictation: () => _post("startDictation"),
+  copyText: text => _post("copyText", { text }),
+  clearHistory: () => _post("clearHistory"),
+  deleteHistoryItem: index => _post("deleteHistoryItem", { index }),
+  exportHistory: (fmt, index) => _post("exportHistory", { fmt, index }),
+  downloadModel: model_file => _post("downloadModel", { model_file }),
+  pickMediaFile: () => _post("pickMediaFile"),
+  transcribeFilePath: path => _post("transcribeFilePath", { path }),
+  checkUpdate: () => _post("checkUpdate"),
+  applyUpdate: () => _post("applyUpdate"),
+};
+
+if (location.protocol.startsWith("http")) {
+  const es = new EventSource(`/api/events/dashboard${_tq}`);
+  es.onopen = () => bridge.requestState();
+  es.onmessage = ev => {
+    try {
+      const m = JSON.parse(ev.data);
+      if (m.cmd === "state") { state = m.data; renderAll(); }
+      else if (m.cmd === "downloadProgress") window.__onDownloadProgress(JSON.stringify(m.data));
+      else if (m.cmd === "fileProgress") window.__onFileProgress(JSON.stringify(m.data));
+      else if (m.cmd === "updateStatus") window.__onUpdateStatus(JSON.stringify(m.data));
+      else if (m.cmd === "toast") window.__toast(m.message);
+      else if (m.cmd === "switchTab") window.__switchTab(m.name);
+    } catch (e) { console.error(e); }
+  };
+  bridge.requestState();
 } else {
   renderAll();
 }

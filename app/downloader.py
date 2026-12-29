@@ -1,9 +1,11 @@
-"""Streaming background downloader for TinyASR INT4 model weights."""
+"""Streaming background downloader for TinyASR INT4 model weights and helper files."""
 
 from __future__ import annotations
 
 import os
+import re
 import threading
+import time
 import urllib.request
 from pathlib import Path
 
@@ -13,14 +15,19 @@ from app.config import MODELS_DIR
 
 RAW_MODEL_BASE = "https://raw.githubusercontent.com/dkaraush/tinyasr/main/models"
 CHUNK_SIZE = 128 * 1024  # 128 KB
+_SAFE_NAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+
+
+def is_safe_model_name(name: str) -> bool:
+    return bool(name) and ".." not in name and bool(_SAFE_NAME_RE.match(name))
 
 
 class ModelDownloader(QObject):
-    """Downloads a gzipped .tzf.gz model atomically into models/ with live progress."""
+    """Downloads gzipped .tzf.gz models and helper assets atomically into models/."""
 
-    progress = Signal(str, int, int)  # model_file, bytes_done, bytes_total
-    finished = Signal(str)  # model_file
-    failed = Signal(str, str)  # model_file, error_message
+    progress = Signal(str, int, int)  # key, bytes_done, bytes_total
+    finished = Signal(str)  # key
+    failed = Signal(str, str)  # key, error_message
 
     def __init__(self, models_dir: Path = MODELS_DIR, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -33,24 +40,39 @@ class ModelDownloader(QObject):
             return model_file in self._active
 
     def download(self, model_file: str) -> bool:
-        with self._lock:
-            if model_file in self._active:
-                return False
-            self._active.add(model_file)
+        """Download a speech model such as 'en-fa.tzf' (fetches 'en-fa.tzf.gz')."""
+        if not is_safe_model_name(model_file):
+            self.failed.emit(model_file, "Invalid model filename.")
+            return False
+        return self._start(model_file, f"{model_file}.gz")
 
-        threading.Thread(target=self._worker, args=(model_file,), daemon=True).start()
+    def download_raw(self, filename: str) -> bool:
+        """Download an exact helper filename such as 'silero_vad.onnx.gz'."""
+        if not is_safe_model_name(filename):
+            self.failed.emit(filename, "Invalid filename.")
+            return False
+        return self._start(filename, filename)
+
+    def _start(self, key: str, remote_name: str) -> bool:
+        with self._lock:
+            if key in self._active:
+                return False
+            self._active.add(key)
+
+        threading.Thread(target=self._worker, args=(key, remote_name), daemon=True).start()
         return True
 
-    def _worker(self, model_file: str) -> None:
+    def _worker(self, key: str, remote_name: str) -> None:
         self._models_dir.mkdir(parents=True, exist_ok=True)
-        url = f"{RAW_MODEL_BASE}/{model_file}.gz"
-        dest = self._models_dir / f"{model_file}.gz"
-        part = self._models_dir / f"{model_file}.gz.part"
+        url = f"{RAW_MODEL_BASE}/{remote_name}"
+        dest = self._models_dir / remote_name
+        part = self._models_dir / f"{remote_name}.part"
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "TinyASR-Desktop/1.0"})
-            with urllib.request.urlopen(req, timeout=30) as resp:
+            req = urllib.request.Request(url, headers={"User-Agent": "SpeakDrop/1.0"})
+            with urllib.request.urlopen(req, timeout=45) as resp:
                 total = int(resp.headers.get("Content-Length") or 0)
                 done = 0
+                last_emit = 0.0
                 with open(part, "wb") as fh:
                     while True:
                         chunk = resp.read(CHUNK_SIZE)
@@ -58,16 +80,19 @@ class ModelDownloader(QObject):
                             break
                         fh.write(chunk)
                         done += len(chunk)
-                        self.progress.emit(model_file, done, total)
+                        now = time.monotonic()
+                        if now - last_emit >= 0.15 or (total > 0 and done >= total):
+                            self.progress.emit(key, done, total)
+                            last_emit = now
             os.replace(part, dest)
-            self.finished.emit(model_file)
+            self.finished.emit(key)
         except Exception as exc:
             try:
                 if part.exists():
                     part.unlink()
             except Exception:
                 pass
-            self.failed.emit(model_file, str(exc))
+            self.failed.emit(key, str(exc))
         finally:
             with self._lock:
-                self._active.discard(model_file)
+                self._active.discard(key)

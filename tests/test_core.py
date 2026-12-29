@@ -10,7 +10,10 @@ from app.hotkeys import format_hotkey_display
 from app.i18n import STRINGS, UI_LANGUAGES, is_rtl, tr
 from app.ui.pill import _Spring
 from app.ui.theme import PILL_STYLES, PILL_STYLE_ORDER
-from app.updater import is_newer_version
+from app.downloader import is_safe_model_name
+from app.file_transcribe import decode_wav_to_pcm16k
+from app.server import LocalAssetServer
+from app.updater import extract_sha256_digest, find_setup_asset, is_newer_version, verify_sha256
 
 
 class TestConfig(unittest.TestCase):
@@ -160,6 +163,113 @@ class TestUpdater(unittest.TestCase):
         self.assertTrue(is_newer_version("v1.0.1", "1.0.0"))
         self.assertFalse(is_newer_version("1.0.0", "1.0.0"))
         self.assertFalse(is_newer_version("v0.9.9", "1.0.0"))
+
+    def test_find_setup_asset_and_sha256(self) -> None:
+        import hashlib
+        import tempfile
+        from pathlib import Path
+
+        assets = [
+            {
+                "name": "SpeakDrop-Setup-1.1.0.exe",
+                "size": 50_000_000,
+                "digest": "sha256:" + "a" * 64,
+                "browser_download_url": "https://example.com/SpeakDrop-Setup-1.1.0.exe",
+            },
+            {"name": "notes.txt", "size": 100},
+        ]
+        setup = find_setup_asset(assets)
+        self.assertIsNotNone(setup)
+        self.assertEqual(setup["name"], "SpeakDrop-Setup-1.1.0.exe")
+        self.assertEqual(extract_sha256_digest(setup), "a" * 64)
+        self.assertIsNone(find_setup_asset([assets[1]]))
+
+        with tempfile.NamedTemporaryFile(delete=False) as tf:
+            p = Path(tf.name)
+            tf.write(b"speakdrop-test")
+        try:
+            real_hex = hashlib.sha256(b"speakdrop-test").hexdigest()
+            self.assertTrue(verify_sha256(p, real_hex))
+            self.assertFalse(verify_sha256(p, "0" * 64))
+        finally:
+            p.unlink(missing_ok=True)
+
+
+class TestWavFallback(unittest.TestCase):
+    def test_decode_stereo_44100_wav_to_mono_16k(self) -> None:
+        import tempfile
+        import wave
+        from pathlib import Path
+        import numpy as np
+
+        sr = 44100
+        n = sr // 10  # 100 ms
+        stereo = np.zeros((n, 2), dtype="<i2")
+        stereo[:, 0] = 16384
+        stereo[:, 1] = 16384
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tf:
+            wav_path = Path(tf.name)
+        try:
+            with wave.open(str(wav_path), "wb") as wf:
+                wf.setnchannels(2)
+                wf.setsampwidth(2)
+                wf.setframerate(sr)
+                wf.writeframes(stereo.tobytes())
+            pcm = decode_wav_to_pcm16k(wav_path)
+            self.assertEqual(pcm.dtype, np.float32)
+            self.assertAlmostEqual(pcm.size, 1600, delta=2)
+            self.assertAlmostEqual(float(pcm.mean()), 0.5, delta=0.01)
+        finally:
+            wav_path.unlink(missing_ok=True)
+
+
+class TestServerBridgeAndDownloader(unittest.TestCase):
+    def test_is_safe_model_name(self) -> None:
+        self.assertTrue(is_safe_model_name("en-fa.tzf"))
+        self.assertTrue(is_safe_model_name("silero_vad.onnx.gz"))
+        self.assertFalse(is_safe_model_name("../evil.tzf"))
+        self.assertFalse(is_safe_model_name("a/b.tzf"))
+        self.assertFalse(is_safe_model_name(""))
+
+    def test_http_post_dispatch_and_sse_publish(self) -> None:
+        import json
+        import tempfile
+        import urllib.request
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as td:
+            srv = LocalAssetServer(Path(td), models_dir=Path(td))
+            received: list[tuple[str, dict]] = []
+            srv.set_handler("engine", lambda action, payload: received.append((action, payload)))
+            srv.start()
+            try:
+                q = srv.subscribe("dashboard")
+                srv.publish("dashboard", {"cmd": "ping"})
+                self.assertEqual(json.loads(q.get(timeout=1))["cmd"], "ping")
+                srv.unsubscribe("dashboard", q)
+
+                # Unauthenticated API call must be rejected (403)
+                bad_req = urllib.request.Request(
+                    f"{srv.base_url}/api/engine/event",
+                    data=b"{}",
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(bad_req, timeout=5)
+                self.assertEqual(ctx.exception.code, 403)
+
+                req = urllib.request.Request(
+                    f"{srv.base_url}/api/engine/event?t={srv.token}",
+                    data=json.dumps({"type": "ready", "threads": 4}).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=5) as resp:
+                    self.assertEqual(resp.status, 200)
+                self.assertEqual(received, [("event", {"type": "ready", "threads": 4})])
+            finally:
+                srv.stop()
 
 
 if __name__ == "__main__":

@@ -2,8 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>TinyASR Desktop Engine</title>
-<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<title>SpeakDrop Engine</title>
 </head>
 <body>
 <script id="threads-src" type="text/plain">
@@ -340,10 +339,44 @@ window.TinyASREngine = {
   },
 };
 
-new QWebChannel(qt.webChannelTransport, ch => {
-  bridge = ch.objects.bridge;
-  initEngine().catch(err => emit("error", { message: String(err && err.message || err) }));
-});
+const _token = new URLSearchParams(location.search).get("t") || "";
+const _tq = _token ? `?t=${encodeURIComponent(_token)}` : "";
+let _sendChain = Promise.resolve();
+
+bridge = {
+  onEngineEvent(rawJson) {
+    _sendChain = _sendChain.then(() =>
+      fetch(`/api/engine/event${_tq}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: rawJson,
+      }).catch(() => {})
+    );
+  },
+};
+
+const es = new EventSource(`/api/events/engine${_tq}`);
+es.onmessage = ev => {
+  try {
+    const m = JSON.parse(ev.data);
+    const eng = window.TinyASREngine;
+    if (!eng || !m || !m.cmd) return;
+    if (m.cmd === "loadModel") {
+      eng.loadModel(m.file).catch(err => emit("error", { message: String(err && err.message || err) }));
+    } else if (!worker) {
+      return;
+    } else if (m.cmd === "startSession") eng.startSession(m.file, m.lang);
+    else if (m.cmd === "pushAudioBase64") eng.pushAudioBase64(m.b64);
+    else if (m.cmd === "stopSession") eng.stopSession();
+    else if (m.cmd === "beginFile") eng.beginFile();
+    else if (m.cmd === "appendFileChunkBase64") eng.appendFileChunkBase64(m.b64);
+    else if (m.cmd === "runFile") eng.runFile(m.file, m.lang);
+  } catch (err) {
+    emit("error", { message: String(err && err.message || err) });
+  }
+};
+
+initEngine().catch(err => emit("error", { message: String(err && err.message || err) }));
 </script>
 </body>
 </html>

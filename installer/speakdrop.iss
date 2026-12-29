@@ -1,5 +1,7 @@
 #define MyAppName "SpeakDrop"
-#define MyAppVersion "1.0.0"
+#ifndef MyAppVersion
+  #define MyAppVersion "1.0.0"
+#endif
 #define MyAppPublisher "yahaiz"
 #define MyAppURL "https://github.com/yahaiz/speakdrop"
 #define MyAppExeName "SpeakDrop.exe"
@@ -23,7 +25,7 @@ OutputDir=..\dist\installer
 OutputBaseFilename=SpeakDrop-Setup-{#MyAppVersion}
 SetupIconFile=..\docs\assets\speakdrop.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
-Compression=lzma2/normal
+Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 WizardImageFile=wizard_side.bmp
@@ -38,7 +40,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Messages]
 WelcomeLabel1=Welcome to {#MyAppName}
-WelcomeLabel2=Fast, private, local speech-to-text dictation for Windows.%n%nThis wizard installs {#MyAppName} {#MyAppVersion} with the bilingual Persian + English (en-fa) speech model included so it works offline immediately.%n%nClick Next to continue.
+WelcomeLabel2=Fast, private, local speech-to-text dictation for Windows.%n%nThis lightweight installer uses Windows Edge WebView2 and downloads the speech model on first launch so updates and installs stay fast.%n%nClick Next to continue.
 FinishedHeadingLabel=SpeakDrop is ready
 FinishedLabel=SpeakDrop has been installed on your computer. Press Ctrl+Space anywhere to start dictating.
 
@@ -51,10 +53,6 @@ Source: "..\dist\SpeakDrop\*"; DestDir: "{app}"; Flags: ignoreversion recursesub
 Source: "..\web\*"; DestDir: "{app}\web"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\docs\assets\speakdrop-logo.png"; DestDir: "{app}\docs\assets"; Flags: ignoreversion
 Source: "..\docs\assets\speakdrop.ico"; DestDir: "{app}\docs\assets"; Flags: ignoreversion
-Source: "..\models\en-fa.tzf.gz"; DestDir: "{app}\models"; Flags: ignoreversion
-Source: "..\models\silero_vad.onnx.gz"; DestDir: "{app}\models"; Flags: ignoreversion
-Source: "..\models\tinylid.bin.gz"; DestDir: "{app}\models"; Flags: ignoreversion
-Source: "..\models\tinypar.tpar.gz"; DestDir: "{app}\models"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\docs\assets\speakdrop.ico"
@@ -65,3 +63,37 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Flags: nowait; Check: WizardSilent
+
+[Code]
+function IsWebView2Installed(): Boolean;
+var
+  Ver: String;
+begin
+  Result :=
+    RegQueryStringValue(HKLM64, 'SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Ver) or
+    RegQueryStringValue(HKLM32, 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Ver) or
+    RegQueryStringValue(HKCU, 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Ver);
+  if Result and ((Ver = '') or (Ver = '0.0.0.0')) then
+    Result := False;
+end;
+
+function InitializeSetup(): Boolean;
+var
+  Resp: Integer;
+  ErrorCode: Integer;
+begin
+  Result := True;
+  if not IsWebView2Installed() then
+  begin
+    Resp := MsgBox(
+      'Microsoft Edge WebView2 Runtime is required by SpeakDrop, but it was not detected on this PC.' + #13#10 + #13#10 +
+      'Open the official Microsoft download page now?',
+      mbConfirmation, MB_YESNO);
+    if Resp = IDYES then
+    begin
+      ShellExec('open', 'https://go.microsoft.com/fwlink/p/?LinkId=2124703', '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
+    end;
+    Result := False;
+  end;
+end;

@@ -1,32 +1,26 @@
-"""Hidden QWebEngineView hosting the multi-threaded TinyASR WASM engine."""
+"""WebView2-backed wrapper around the multi-threaded TinyASR WASM engine."""
 
 from __future__ import annotations
 
 import base64
-import json
+import subprocess
+import sys
 from typing import Any
 
 import numpy as np
-from PySide6.QtCore import QObject, QUrl, Signal, Slot
-from PySide6.QtWebChannel import QWebChannel
-from PySide6.QtWebEngineWidgets import QWebEngineView
+from PySide6.QtCore import QObject, Signal
+
+from app.server import LocalAssetServer
 
 
-class _EngineBridge(QObject):
-    event_received = Signal(dict)
-
-    @Slot(str)
-    def onEngineEvent(self, raw_json: str) -> None:  # noqa: N802
-        try:
-            payload = json.loads(raw_json)
-            if isinstance(payload, dict):
-                self.event_received.emit(payload)
-        except Exception:
-            pass
+def _build_host_cmd(flag: str, url: str) -> list[str]:
+    if getattr(sys, "frozen", False):
+        return [sys.executable, flag, url]
+    return [sys.executable, sys.argv[0], flag, url]
 
 
 class TinyASRWasmEngine(QObject):
-    """Qt wrapper around the local TinyASR WebAssembly runtime.
+    """Qt wrapper around the local TinyASR WebAssembly runtime hosted in WebView2.
 
     Keeps downloaded INT4 models warm in memory for instant start/stop dictation.
     """
@@ -41,10 +35,11 @@ class TinyASRWasmEngine(QObject):
     file_progress = Signal(float)
     file_done = Signal(str, list)  # text, words
     error = Signal(str)
+    _event_received = Signal(dict)  # marshal HTTP thread callbacks onto Qt main thread
 
-    def __init__(self, engine_url: str, parent: QObject | None = None) -> None:
+    def __init__(self, server: LocalAssetServer, parent: QObject | None = None) -> None:
         super().__init__(parent)
-        self._engine_url = engine_url
+        self._server = server
         self._ready = False
         self._loaded_models: set[str] = set()
         self._active_model: str | None = None
@@ -52,17 +47,18 @@ class TinyASRWasmEngine(QObject):
         self._pending_start: tuple[str, str] | None = None
         self._in_session = False
 
-        self._view = QWebEngineView()
-        self._view.setWindowTitle("TinyASR Engine (Hidden)")
-        self._view.resize(1, 1)
+        self._event_received.connect(self._on_event)
+        self._server.set_handler("engine", self._on_http_event)
 
-        self._channel = QWebChannel(self._view.page())
-        self._bridge = _EngineBridge(self)
-        self._bridge.event_received.connect(self._on_event)
-        self._channel.registerObject("bridge", self._bridge)
-        self._view.page().setWebChannel(self._channel)
-
-        self._view.load(QUrl(self._engine_url))
+        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        cmd = _build_host_cmd("--webview-engine", self._server.engine_url)
+        self._proc = subprocess.Popen(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=creationflags,
+        )
 
     @property
     def is_ready(self) -> bool:
@@ -71,8 +67,12 @@ class TinyASRWasmEngine(QObject):
     def is_model_loaded(self, model_file: str) -> bool:
         return model_file in self._loaded_models
 
-    def _run_js(self, script: str) -> None:
-        self._view.page().runJavaScript(script)
+    def _on_http_event(self, _action: str, payload: dict[str, Any]) -> None:
+        self._event_received.emit(payload)
+
+    def _send(self, cmd: str, **kwargs: Any) -> None:
+        msg = {"cmd": cmd, **kwargs}
+        self._server.publish("engine", msg)
 
     def load_model(self, model_file: str) -> None:
         if not self._ready:
@@ -80,8 +80,7 @@ class TinyASRWasmEngine(QObject):
         if model_file in self._loaded_models:
             self.model_loaded.emit(model_file, 0)
             return
-        js_file = json.dumps(model_file)
-        self._run_js(f"window.TinyASREngine && window.TinyASREngine.loadModel({js_file});")
+        self._send("loadModel", file=model_file)
 
     def start_session(self, model_file: str, lang: str) -> None:
         self._active_model = model_file
@@ -95,23 +94,21 @@ class TinyASRWasmEngine(QObject):
             return
         self._pending_start = None
         self._in_session = True
-        self._run_js(
-            f"window.TinyASREngine.startSession({json.dumps(model_file)}, {json.dumps(lang)});"
-        )
+        self._send("startSession", file=model_file, lang=lang)
 
     def push_audio(self, samples: np.ndarray) -> None:
         if not self._in_session or samples.size == 0:
             return
         pcm = np.ascontiguousarray(samples, dtype=np.float32)
         b64 = base64.b64encode(pcm.tobytes()).decode("ascii")
-        self._run_js(f'window.TinyASREngine.pushAudioBase64("{b64}");')
+        self._send("pushAudioBase64", b64=b64)
 
     def stop_session(self) -> None:
         self._pending_start = None
         if not self._in_session:
             return
         self._in_session = False
-        self._run_js("window.TinyASREngine.stopSession();")
+        self._send("stopSession")
 
     def transcribe_pcm_file(self, model_file: str, lang: str, pcm: np.ndarray) -> None:
         if not self._ready:
@@ -121,19 +118,32 @@ class TinyASRWasmEngine(QObject):
             self.error.emit(f"Model {model_file} is not loaded yet.")
             return
         arr = np.ascontiguousarray(pcm, dtype=np.float32)
-        self._run_js("window.TinyASREngine.beginFile();")
-        # Send in ~2s slices (32000 floats) so each JS call stays small and responsive.
+        self._send("beginFile")
+        # Send in ~2s slices (32000 floats) so each SSE message stays small and responsive.
         step = 32000
         for i in range(0, arr.size, step):
             chunk = arr[i : i + step]
             b64 = base64.b64encode(chunk.tobytes()).decode("ascii")
-            self._run_js(f'window.TinyASREngine.appendFileChunkBase64("{b64}");')
-        self._run_js(f"window.TinyASREngine.runFile({json.dumps(model_file)}, {json.dumps(lang)});")
+            self._send("appendFileChunkBase64", b64=b64)
+        self._send("runFile", file=model_file, lang=lang)
 
     def shutdown(self) -> None:
         self._in_session = False
-        self._view.close()
-        self._view.deleteLater()
+        self._server.publish("engine_host", {"cmd": "shutdown"})
+        if self._proc and self._proc.poll() is None:
+            try:
+                if self._proc.stdin:
+                    self._proc.stdin.close()
+            except Exception:
+                pass
+            try:
+                self._proc.wait(timeout=3)
+            except Exception:
+                try:
+                    self._proc.terminate()
+                    self._proc.wait(timeout=2)
+                except Exception:
+                    pass
 
     def _on_event(self, payload: dict[str, Any]) -> None:
         etype = payload.get("type")

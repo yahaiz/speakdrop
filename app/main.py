@@ -10,19 +10,22 @@ from pathlib import Path
 if __package__ is None or __package__ == "":
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from PySide6.QtCore import QLockFile, QObject, QTimer, Signal
+from PySide6.QtCore import QLockFile, QObject, QTimer, Signal, Slot
 from PySide6.QtWidgets import QApplication
 
 from app import APP_NAME
 from app.audio import MicRecorder, play_cue
 from app.config import (
     DATA_DIR,
+    MODELS_DIR,
+    REQUIRED_HELPER_FILES,
     ROOT_DIR,
     Settings,
     append_history,
     apply_text_polish,
     ensure_data_dir,
     find_model,
+    helper_file_exists,
     load_settings,
     model_exists,
     save_settings,
@@ -51,17 +54,18 @@ class DictationController(QObject):
         self._app = app
         self._settings: Settings = load_settings()
         self._state: str = "loading"  # loading, ready, listening, refining
+        self._quitting: bool = False
         self._latest_text: str = ""
         self._cancelled: bool = False
         self._streamed_text: str = ""
         self._active_file_name: str = ""
         self._dashboard: WebDashboardWindow | None = None
 
-        self._server = LocalAssetServer(ROOT_DIR)
+        self._server = LocalAssetServer(ROOT_DIR, models_dir=MODELS_DIR)
         self._server.start()
 
-        self._engine = TinyASRWasmEngine(self._server.engine_url, self)
-        self._downloader = ModelDownloader(parent=self)
+        self._engine = TinyASRWasmEngine(self._server, self)
+        self._downloader = ModelDownloader(models_dir=MODELS_DIR, parent=self)
         self._updater = AppUpdater(parent=self)
         self._mic = MicRecorder(self)
         self._hotkeys = GlobalHotkeyManager(self)
@@ -74,6 +78,15 @@ class DictationController(QObject):
         self._tray.set_state("loading")
         self._tray.show()
         self._hotkeys.configure(self._settings.hotkey, self._settings.recording_mode)
+
+        # Auto-download missing helper/model files on first run (when not bundled in Setup).
+        self._bootstrap_queue: list[str] = [
+            f for f in REQUIRED_HELPER_FILES if not helper_file_exists(f)
+        ]
+        if not model_exists(self._settings.model_file):
+            self._bootstrap_queue.append(self._settings.model_file)
+        if self._bootstrap_queue:
+            QTimer.singleShot(800, self._download_next_bootstrap)
 
         # Open full Dashboard on normal launch (skip when started with --tray).
         if "--tray" not in sys.argv:
@@ -100,6 +113,7 @@ class DictationController(QObject):
         self._downloader.failed.connect(self._on_dl_failed)
         self._updater.update_checked.connect(self._on_update_checked)
         self._updater.update_finished.connect(self._on_update_finished)
+        self._updater.restart_requested.connect(self.quit)
         self._file_decoded.connect(
             lambda pcm: self._engine.transcribe_pcm_file(
                 self._settings.model_file, self._settings.lang, pcm
@@ -344,7 +358,7 @@ class DictationController(QObject):
     def show_dashboard(self, page: str | None = None) -> None:
         if self._dashboard is None:
             self._dashboard = WebDashboardWindow(
-                self._server.dashboard_url,
+                self._server,
                 self._settings,
                 engine_state=self._state,
             )
@@ -362,6 +376,15 @@ class DictationController(QObject):
         self._dashboard.raise_()
         self._dashboard.activateWindow()
 
+    def _download_next_bootstrap(self) -> None:
+        if not self._bootstrap_queue:
+            return
+        item = self._bootstrap_queue[0]
+        if item.endswith(".gz"):
+            self._downloader.download_raw(item)
+        else:
+            self._downloader.download(item)
+
     def _on_download_model(self, model_file: str) -> None:
         self._downloader.download(model_file)
 
@@ -370,13 +393,19 @@ class DictationController(QObject):
             self._dashboard.push_download_progress(model_file, done, total, status="downloading")
 
     def _on_dl_finished(self, model_file: str) -> None:
+        if self._bootstrap_queue and self._bootstrap_queue[0] == model_file:
+            self._bootstrap_queue.pop(0)
+            if self._bootstrap_queue:
+                self._download_next_bootstrap()
         if self._dashboard is not None:
             self._dashboard.push_download_progress(model_file, 1, 1, status="done")
             self._dashboard.push_state()
-        if self._engine.is_ready:
+        if not model_file.endswith(".gz") and self._engine.is_ready:
             self._engine.load_model(model_file)
 
     def _on_dl_failed(self, model_file: str, err: str) -> None:
+        if self._bootstrap_queue and self._bootstrap_queue[0] == model_file:
+            self._bootstrap_queue.pop(0)
         if self._dashboard is not None:
             self._dashboard.push_download_progress(model_file, 0, 0, status="error", err=err)
 
@@ -476,10 +505,15 @@ class DictationController(QObject):
     def show_history(self) -> None:
         self.show_dashboard(page="history")
 
+    @Slot()
     def quit(self) -> None:
+        if self._quitting:
+            return
+        self._quitting = True
         self._hotkeys.stop()
         self._mic.stop()
         if self._dashboard is not None:
+            self._dashboard.shutdown()
             self._dashboard.deleteLater()
         self._engine.shutdown()
         self._server.stop()
@@ -488,6 +522,22 @@ class DictationController(QObject):
 
 
 def main() -> int:
+    # Dedicated lightweight WebView2 helper subprocess modes (no QApplication).
+    if "--webview-engine" in sys.argv:
+        idx = sys.argv.index("--webview-engine")
+        url = sys.argv[idx + 1] if idx + 1 < len(sys.argv) else ""
+        from app.webview_host import run_engine_webview
+        return run_engine_webview(url, DATA_DIR / "webview_engine")
+
+    if "--webview-dashboard" in sys.argv:
+        idx = sys.argv.index("--webview-dashboard")
+        url = sys.argv[idx + 1] if idx + 1 < len(sys.argv) else ""
+        title = sys.argv[idx + 2] if idx + 2 < len(sys.argv) else APP_NAME
+        dark = (sys.argv[idx + 3] == "1") if idx + 3 < len(sys.argv) else False
+        icon_path = str(ROOT_DIR / "docs" / "assets" / "speakdrop.ico")
+        from app.webview_host import run_dashboard_webview
+        return run_dashboard_webview(url, DATA_DIR / "webview_dashboard", title=title, dark=dark, icon_path=icon_path)
+
     ensure_data_dir()
     lock = QLockFile(str(DATA_DIR / "tinyasr_desktop.lock"))
     lock.setStaleLockTime(0)

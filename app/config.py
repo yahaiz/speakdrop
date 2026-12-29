@@ -14,12 +14,19 @@ from typing import Any
 if getattr(sys, "frozen", False):
     ROOT_DIR = Path(sys.executable).resolve().parent
     DATA_DIR = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "SpeakDrop"
+    MODELS_DIR = DATA_DIR / "models"
 else:
     ROOT_DIR = Path(__file__).resolve().parent.parent
     DATA_DIR = ROOT_DIR / ".tinyasr_data"
+    MODELS_DIR = ROOT_DIR / "models"
 
 WEB_DIR = ROOT_DIR / "web"
-MODELS_DIR = ROOT_DIR / "models"
+
+REQUIRED_HELPER_FILES: tuple[str, ...] = (
+    "silero_vad.onnx.gz",
+    "tinypar.tpar.gz",
+    "tinylid.bin.gz",
+)
 SETTINGS_FILE = DATA_DIR / "settings.json"
 HISTORY_FILE = DATA_DIR / "history.json"
 
@@ -56,7 +63,17 @@ DEFAULT_POLISH_RULES: list[dict[str, Any]] = []
 
 
 def model_exists(model_file: str) -> bool:
-    return (MODELS_DIR / f"{model_file}.gz").exists() or (MODELS_DIR / model_file).exists()
+    for base in (MODELS_DIR, ROOT_DIR / "models"):
+        if (base / f"{model_file}.gz").exists() or (base / model_file).exists():
+            return True
+    return False
+
+
+def helper_file_exists(filename: str) -> bool:
+    for base in (MODELS_DIR, ROOT_DIR / "models"):
+        if (base / filename).exists():
+            return True
+    return False
 
 
 def find_model(model_file: str) -> dict[str, Any]:
