@@ -76,7 +76,7 @@ class TrayController(QSystemTrayIcon):
             "listening": tr(lang, "tray_listening"),
             "refining": tr(lang, "tray_refining"),
         }.get(state, tr(lang, "tray_ready"))
-        tip = f"SpeakDrop — {status_label}"
+        tip = f"{tr(lang, 'app_name')} — {status_label}"
         if tooltip_detail:
             tip += f" ({tooltip_detail})"
         self.setToolTip(tip)

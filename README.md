@@ -2,7 +2,7 @@
   <img src="docs/assets/speakdrop-logo.png" alt="SpeakDrop Logo" width="96" height="96" />
 </p>
 
-<h1 align="center">SpeakDrop</h1>
+<h1 align="center">SpeakDrop (صدانگار)</h1>
 
 <p align="center">
   A minimal, local-first Windows voice dictation app powered by <a href="https://github.com/dkaraush/tinyasr">TinyASR</a>.

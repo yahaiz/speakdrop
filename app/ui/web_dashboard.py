@@ -146,7 +146,7 @@ class WebDashboardWindow(QWebEngineView):
         self._settings = copy.deepcopy(settings)
         self._engine_state = engine_state
         self.setAcceptDrops(True)
-        self.setWindowTitle("SpeakDrop")
+        self.setWindowTitle(tr(settings.ui_lang, "app_name"))
         self.setWindowIcon(build_tray_icon("ready"))
         self.setMinimumSize(860, 580)
         self.resize(980, 660)
@@ -300,6 +300,8 @@ class WebDashboardWindow(QWebEngineView):
         if changed:
             if "theme" in patch:
                 self._sync_native_titlebar_theme()
+            if "ui_lang" in patch:
+                self.setWindowTitle(tr(self._settings.ui_lang, "app_name"))
             self.settings_changed.emit(copy.deepcopy(self._settings))
             self.push_state()
 
