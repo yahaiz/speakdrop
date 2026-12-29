@@ -24,11 +24,13 @@ from app.config import (
     find_model,
     format_srt,
     format_txt,
+    format_vtt,
     load_history,
     model_exists,
 )
 from app.i18n import tr
 from app.injector import copy_text
+from app.model_catalog import format_model_label, get_merged_models
 from app.server import LocalAssetServer
 from app.ui.theme import detect_windows_dark
 
@@ -73,9 +75,19 @@ class WebDashboardWindow(QObject):
     preview_sound_requested = Signal(str)
     start_dictation_requested = Signal()
     download_model_requested = Signal(str)
+    check_model_update_requested = Signal(str)
+    cancel_download_requested = Signal(str)
+    delete_model_requested = Signal(str)
+    refresh_catalog_requested = Signal()
     transcribe_file_requested = Signal(str)
+    enqueue_files_requested = Signal(list, str, str, bool)  # paths, model_file, lang, apply_polish
+    cancel_file_job_requested = Signal(str)
+    remove_file_job_requested = Signal(str)
+    retry_file_job_requested = Signal(str)
+    clear_done_jobs_requested = Signal()
     check_update_requested = Signal()
     apply_update_requested = Signal()
+    reset_data_requested = Signal()
     _action_received = Signal(str, dict)  # marshal HTTP thread callbacks onto Qt main thread
 
     def __init__(
@@ -91,9 +103,17 @@ class WebDashboardWindow(QObject):
         self._engine_state = engine_state
         self._proc: subprocess.Popen | None = None
         self._pending_tab: str | None = None
+        self._file_jobs_provider = lambda: []
+        self._ffmpeg_available = True
 
         self._action_received.connect(self._handle_action)
         self._server.set_handler("dashboard", self._on_http_action)
+
+    def set_file_jobs_provider(self, fn) -> None:  # noqa: ANN001
+        self._file_jobs_provider = fn
+
+    def set_ffmpeg_available(self, available: bool) -> None:
+        self._ffmpeg_available = available
 
     def _use_dark_titlebar(self) -> bool:
         theme = self._settings.theme
@@ -144,6 +164,8 @@ class WebDashboardWindow(QObject):
             self._on_export_history(fmt, idx, item_id=item_id)
         elif action == "refreshMics":
             self.push_state()
+        elif action == "refreshCatalog":
+            self.refresh_catalog_requested.emit()
         elif action == "openUrl":
             import webbrowser
             target = str(payload.get("url") or "")
@@ -153,8 +175,38 @@ class WebDashboardWindow(QObject):
             mf = str(payload.get("model_file") or "")
             if mf:
                 self.download_model_requested.emit(mf)
+        elif action == "checkModelUpdate":
+            mf = str(payload.get("model_file") or "")
+            if mf:
+                self.check_model_update_requested.emit(mf)
+        elif action == "cancelModelDownload":
+            mf = str(payload.get("model_file") or "")
+            if mf:
+                self.cancel_download_requested.emit(mf)
+        elif action == "deleteModel":
+            mf = str(payload.get("model_file") or "")
+            if mf:
+                self.delete_model_requested.emit(mf)
         elif action == "pickMediaFile":
-            self._on_pick_file()
+            self._on_pick_files(
+                str(payload.get("model_file") or self._settings.model_file),
+                str(payload.get("lang") or self._settings.lang),
+                bool(payload.get("apply_polish", self._settings.polish_enabled)),
+            )
+        elif action == "cancelFileJob":
+            self.cancel_file_job_requested.emit(str(payload.get("id") or ""))
+        elif action == "removeFileJob":
+            self.remove_file_job_requested.emit(str(payload.get("id") or ""))
+        elif action == "retryFileJob":
+            self.retry_file_job_requested.emit(str(payload.get("id") or ""))
+        elif action == "recheckFfmpeg":
+            from app.file_transcribe import get_ffmpeg_status
+            self._ffmpeg_available = bool(get_ffmpeg_status()["available"])
+            self.push_state()
+        elif action == "clearDoneFileJobs":
+            self.clear_done_jobs_requested.emit()
+        elif action == "exportJob":
+            self._on_export_job(str(payload.get("id") or ""), str(payload.get("fmt") or "txt"))
         elif action == "transcribeFilePath":
             p = str(payload.get("path") or "")
             if p:
@@ -163,6 +215,8 @@ class WebDashboardWindow(QObject):
             self.check_update_requested.emit()
         elif action == "applyUpdate":
             self.apply_update_requested.emit()
+        elif action == "resetData":
+            self.reset_data_requested.emit()
 
     def show(self) -> None:
         if self._proc is None or self._proc.poll() is not None:
@@ -209,31 +263,60 @@ class WebDashboardWindow(QObject):
                 except Exception:
                     pass
 
-    def _on_pick_file(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(
+    def _on_pick_files(self, model_file: str, lang: str, apply_polish: bool) -> None:
+        paths, _ = QFileDialog.getOpenFileNames(
             None,
-            "Select audio or video file",
+            "Select audio or video files",
             "",
             "Media files (*.wav *.mp3 *.m4a *.ogg *.flac *.aac *.opus *.mp4 *.webm *.mkv *.mov);;All files (*.*)",
         )
-        if path:
-            self.transcribe_file_requested.emit(path)
+        if paths:
+            self.enqueue_files_requested.emit(paths, model_file, lang, apply_polish)
+
+    def _on_export_job(self, job_id: str, fmt: str) -> None:
+        jobs = self._file_jobs_provider()
+        job = next((j for j in jobs if j.get("id") == job_id), None)
+        if not job or not job.get("text"):
+            return
+        stem = Path(str(job.get("name") or "transcript")).stem
+        if fmt == "srt":
+            content = format_srt(job)
+            default_name, filt = f"{stem}.srt", "SubRip Subtitle (*.srt)"
+        elif fmt == "vtt":
+            content = format_vtt(job)
+            default_name, filt = f"{stem}.vtt", "WebVTT Subtitle (*.vtt)"
+        else:
+            content = format_txt([job])
+            default_name, filt = f"{stem}.txt", "Text file (*.txt)"
+
+        save_path, _ = QFileDialog.getSaveFileName(None, "Export transcript", default_name, filt)
+        if save_path:
+            try:
+                Path(save_path).write_text(content, encoding="utf-8")
+                self.push_toast("Exported")
+            except OSError as exc:
+                self.push_toast(str(exc))
+
+    def push_file_jobs(self, jobs: list[dict[str, Any]]) -> None:
+        self._server.publish("dashboard", {"cmd": "fileJobs", "data": jobs})
 
     def _on_export_history(self, fmt: str, index: int, item_id: str | None = None) -> None:
         items = load_history()
         if not items:
             return
         matched = next((it for it in items if item_id and it.get("id") == item_id), None)
+        entry_ref = matched if matched is not None else (items[index] if 0 <= index < len(items) else items[0])
+        stem = Path(str(entry_ref.get("source") or "transcript")).stem if fmt in ("srt", "vtt") else "transcript"
         if fmt == "srt":
-            entry = matched if matched is not None else (items[index] if 0 <= index < len(items) else items[0])
-            content = format_srt(entry)
-            default_name = "transcript.srt"
-            filt = "SubRip Subtitle (*.srt)"
+            content = format_srt(entry_ref)
+            default_name, filt = f"{stem}.srt", "SubRip Subtitle (*.srt)"
+        elif fmt == "vtt":
+            content = format_vtt(entry_ref)
+            default_name, filt = f"{stem}.vtt", "WebVTT Subtitle (*.vtt)"
         else:
             subset = [matched] if matched is not None else ([items[index]] if 0 <= index < len(items) else items)
             content = format_txt(subset)
-            default_name = "transcript.txt"
-            filt = "Text file (*.txt)"
+            default_name, filt = f"{stem}.txt", "Text file (*.txt)"
 
         save_path, _ = QFileDialog.getSaveFileName(None, "Export transcript", default_name, filt)
         if save_path:
@@ -248,13 +331,18 @@ class WebDashboardWindow(QObject):
         models = [
             {
                 "file": m["file"],
-                "label": tr(lang, m["label_key"]),
+                "label": format_model_label(
+                    list(m.get("langs") or []),
+                    str(m.get("id") or m["file"].replace(".tzf", "")),
+                    lang,
+                ),
                 "size_mb": m["size_mb"],
                 "langs": m["langs"],
                 "default_lang": m["default_lang"],
                 "exists": model_exists(m["file"]),
+                "remote": bool(m.get("remote")),
             }
-            for m in AVAILABLE_MODELS
+            for m in get_merged_models()
         ]
         mics = [{"id": None, "name": tr(lang, "mic_default")}] + [
             {"id": idx, "name": name} for idx, name in list_input_devices()
@@ -267,10 +355,19 @@ class WebDashboardWindow(QObject):
             "engine_state": self._engine_state,
             "system_dark": detect_windows_dark(),
             "app_version": __version__,
+            "ffmpeg_available": self._ffmpeg_available,
+            "file_jobs": self._file_jobs_provider(),
         }
+
+    def set_settings(self, settings: Settings) -> None:
+        self._settings = copy.deepcopy(settings)
+        self.push_state()
 
     def push_state(self) -> None:
         self._server.publish("dashboard", {"cmd": "state", "data": self._build_payload()})
+
+    def push_model_update_status(self, payload: dict[str, Any]) -> None:
+        self._server.publish("dashboard", {"cmd": "modelUpdateStatus", "data": payload})
 
     def push_download_progress(
         self,

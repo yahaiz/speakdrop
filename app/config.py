@@ -88,10 +88,11 @@ def find_model(model_file: str) -> dict[str, Any]:
 class Settings:
     hotkey: str = "ctrl+space"
     recording_mode: str = "hold"  # "hold" (Hold-to-Talk) or "toggle"
-    insert_mode: str = "batch"  # "batch" (insert once on release) or "streaming" (committed chunks live)
     model_file: str = "en-fa.tzf"
     lang: str = "fa"
     ui_lang: str = "fa"  # "en", "fa", "ru", "de", "ar"
+    ui_mode: str = "simple"  # "simple" (jargon-free) or "advanced" (full power controls)
+    onboarding_done: bool = False
     theme: str = "light"  # "light" (default), "dark", "system" — independent of pill_style
     pill_style: str = "obsidian"  # "obsidian", "island", "porcelain", "pearl", "frost_island", "titanium"
     mic_device: int | None = None  # None = system default
@@ -198,6 +199,21 @@ def clear_history() -> None:
     HISTORY_FILE.write_text("[]", encoding="utf-8")
 
 
+def reset_app_data() -> Settings:
+    """Delete saved settings and history while keeping downloaded models and catalog cache."""
+    ensure_data_dir()
+    for path in (SETTINGS_FILE, HISTORY_FILE):
+        try:
+            if path.exists():
+                path.unlink()
+        except OSError:
+            pass
+    clear_history()
+    fresh = Settings()
+    save_settings(fresh)
+    return fresh
+
+
 def _srt_time(seconds: float) -> str:
     ms = max(0, int(round(seconds * 1000.0)))
     h, rem = divmod(ms, 3_600_000)
@@ -216,51 +232,92 @@ def format_txt(items: list[dict[str, Any]]) -> str:
     return "\n\n".join(blocks) + ("\n" if blocks else "")
 
 
-def format_srt(entry: dict[str, Any], max_chars: int = 46, max_dur: float = 5.0) -> str:
-    """Format a history entry into valid UTF-8 SRT subtitles using word timestamps when available."""
-    words = entry.get("words") or []
-    text = str(entry.get("text", "")).strip()
-    if not words:
-        if not text:
-            return ""
-        dur = max(2.0, min(12.0, len(text.split()) * 0.45))
-        return f"1\n{_srt_time(0.0)} --> {_srt_time(dur)}\n{text}\n"
+def _vtt_time(seconds: float) -> str:
+    ms = max(0, int(round(seconds * 1000.0)))
+    h, rem = divmod(ms, 3_600_000)
+    m, rem = divmod(rem, 60_000)
+    s, ms = divmod(rem, 1000)
+    return f"{h:02d}:{m:02d}:{s:02d}.{ms:03d}"
 
-    cues: list[tuple[float, float, str]] = []
+
+def group_word_segments(
+    words: list[dict[str, Any]] | None,
+    text: str = "",
+    max_chars: int = 48,
+    max_dur: float = 5.5,
+) -> list[dict[str, Any]]:
+    """Group word timestamps into readable, monotonic subtitle/viewer segments."""
+    if not words:
+        cleaned = text.strip()
+        if not cleaned:
+            return []
+        dur = max(2.0, min(12.0, len(cleaned.split()) * 0.45))
+        return [{"start": 0.0, "end": dur, "text": cleaned}]
+
+    cues: list[dict[str, Any]] = []
     cur_words: list[str] = []
     cur_start: float | None = None
     cur_end: float = 0.0
+    prev_cue_end: float = 0.0
 
     for w in words:
         wt = str(w.get("text", ""))
         if not wt or wt in ("\n", "\n\n"):
             if cur_words and cur_start is not None:
-                cues.append((cur_start, max(cur_end, cur_start + 0.4), " ".join(cur_words).strip()))
+                st = max(cur_start, prev_cue_end)
+                en = max(cur_end, st + 0.4)
+                cues.append({"start": st, "end": en, "text": " ".join(cur_words).strip()})
+                prev_cue_end = en
                 cur_words, cur_start = [], None
             continue
-        ws = float(w.get("start", cur_end))
-        we = float(w.get("end", ws + 0.25))
+        raw_s = w.get("start")
+        raw_e = w.get("end")
+        ws = max(0.0, float(raw_s)) if isinstance(raw_s, (int, float)) else cur_end
+        we = max(ws + 0.1, float(raw_e)) if isinstance(raw_e, (int, float)) else ws + 0.25
         if cur_start is None:
-            cur_start = ws
-        join_prev = bool(w.get("join")) and bool(cur_words)
-        if join_prev:
+            cur_start = max(ws, prev_cue_end)
+        if bool(w.get("join")) and cur_words:
             cur_words[-1] += wt
         else:
             cur_words.append(wt)
-        cur_end = max(we, ws + 0.1)
+        cur_end = max(cur_end, we, cur_start + 0.1)
 
         joined = " ".join(cur_words)
         if len(joined) >= max_chars or (cur_end - cur_start) >= max_dur or wt.endswith((".", "!", "?", "؟")):
-            cues.append((cur_start, max(cur_end, cur_start + 0.4), joined.strip()))
+            st = max(cur_start, prev_cue_end)
+            en = max(cur_end, st + 0.4)
+            cues.append({"start": st, "end": en, "text": joined.strip()})
+            prev_cue_end = en
             cur_words, cur_start = [], None
 
     if cur_words and cur_start is not None:
-        cues.append((cur_start, max(cur_end, cur_start + 0.4), " ".join(cur_words).strip()))
+        st = max(cur_start, prev_cue_end)
+        en = max(cur_end, st + 0.4)
+        cues.append({"start": st, "end": en, "text": " ".join(cur_words).strip()})
+    return cues
 
-    lines: list[str] = []
-    for idx, (st, en, txt) in enumerate(cues, start=1):
-        lines.append(f"{idx}\n{_srt_time(st)} --> {_srt_time(en)}\n{txt}")
+
+def format_srt(entry: dict[str, Any], max_chars: int = 48, max_dur: float = 5.5) -> str:
+    """Format a history entry or job into valid UTF-8 SRT subtitles."""
+    segs = entry.get("segments") or group_word_segments(
+        entry.get("words") or [], str(entry.get("text", "")), max_chars, max_dur
+    )
+    lines = [
+        f"{idx}\n{_srt_time(seg['start'])} --> {_srt_time(seg['end'])}\n{seg['text']}"
+        for idx, seg in enumerate(segs, start=1)
+    ]
     return "\n\n".join(lines) + ("\n" if lines else "")
+
+
+def format_vtt(entry: dict[str, Any], max_chars: int = 48, max_dur: float = 5.5) -> str:
+    """Format a history entry or job into valid UTF-8 WebVTT subtitles."""
+    segs = entry.get("segments") or group_word_segments(
+        entry.get("words") or [], str(entry.get("text", "")), max_chars, max_dur
+    )
+    if not segs:
+        return ""
+    body = [f"{_vtt_time(seg['start'])} --> {_vtt_time(seg['end'])}\n{seg['text']}" for seg in segs]
+    return "WEBVTT\n\n" + "\n\n".join(body) + "\n"
 
 
 def apply_text_polish(text: str, settings: Settings) -> str:

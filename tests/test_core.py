@@ -5,13 +5,14 @@ from __future__ import annotations
 import unittest
 
 from app.audio import SAMPLE_RATE, SOUND_PACKS, _build_cue_wav
-from app.config import Settings, apply_text_polish, find_model, format_srt, format_txt
+from app.config import Settings, apply_text_polish, find_model, format_srt, format_txt, format_vtt, group_word_segments
 from app.hotkeys import format_hotkey_display
 from app.i18n import STRINGS, UI_LANGUAGES, is_rtl, tr
 from app.ui.pill import _Spring
 from app.ui.theme import PILL_STYLES, PILL_STYLE_ORDER
 from app.downloader import is_safe_model_name
-from app.file_transcribe import decode_wav_to_pcm16k
+from app.file_transcribe import decode_wav_to_pcm16k, get_ffmpeg_status
+from app.model_catalog import get_merged_models, parse_github_models_payload, save_cached_catalog
 from app.server import LocalAssetServer
 from app.updater import extract_sha256_digest, find_setup_asset, is_newer_version, verify_sha256
 
@@ -21,9 +22,10 @@ class TestConfig(unittest.TestCase):
         s = Settings()
         self.assertEqual(s.hotkey, "ctrl+space")
         self.assertEqual(s.recording_mode, "hold")
-        self.assertEqual(s.insert_mode, "batch")
         self.assertEqual(s.model_file, "en-fa.tzf")
         self.assertEqual(s.lang, "fa")
+        self.assertEqual(s.ui_mode, "simple")
+        self.assertFalse(s.onboarding_done)
         self.assertFalse(s.sound_cues)
         self.assertEqual(s.sound_pack, "wood")
         self.assertEqual(s.sound_volume, 45)
@@ -162,6 +164,57 @@ class TestExportFormatting(unittest.TestCase):
         srt = format_srt({"text": "تست ساده"})
         self.assertTrue(srt.startswith("1\n00:00:00,000 --> "))
         self.assertIn("تست ساده", srt)
+
+    def test_format_vtt_and_segment_grouping(self) -> None:
+        entry = {
+            "text": "سلام دنیا. خوبی؟",
+            "words": [
+                {"text": "سلام", "start": 0.0, "end": 0.4},
+                {"text": "دنیا.", "start": 0.4, "end": 0.9},
+                {"text": "خوبی؟", "start": 1.1, "end": 1.6},
+            ],
+        }
+        segs = group_word_segments(entry["words"], entry["text"])
+        self.assertEqual(len(segs), 2)
+        self.assertEqual(segs[0]["text"], "سلام دنیا.")
+        self.assertEqual(segs[1]["text"], "خوبی؟")
+        vtt = format_vtt(entry)
+        self.assertTrue(vtt.startswith("WEBVTT\n\n"))
+        self.assertIn("00:00:00.000 --> 00:00:00.900", vtt)
+        self.assertIn("00:00:01.100 --> 00:00:01.600", vtt)
+
+    def test_ffmpeg_status_shape(self) -> None:
+        st = get_ffmpeg_status()
+        self.assertIn("available", st)
+        self.assertIsInstance(st["available"], bool)
+
+
+class TestModelCatalog(unittest.TestCase):
+    def test_parse_github_models_payload_and_merge(self) -> None:
+        import tempfile
+        from pathlib import Path
+
+        raw = [
+            {"name": "tr-az.tzf.gz", "size": 31 * 1024 * 1024},
+            {"name": "ar.tzf.gz", "size": 29 * 1024 * 1024},
+            {"name": "silero_vad.onnx.gz", "size": 1800000},
+            {"name": "en-fa.tzf.gz", "size": 30000000},
+        ]
+        parsed = parse_github_models_payload(raw)
+        ids = [m["id"] for m in parsed]
+        self.assertEqual(ids, ["ar", "en-fa", "tr-az"])
+        self.assertEqual(parsed[2]["langs"], ["tr", "az"])
+        self.assertEqual(parsed[2]["display_label"], "Turkish / Azerbaijani (tr-az)")
+
+        with tempfile.TemporaryDirectory() as td:
+            cache = Path(td) / "catalog.json"
+            save_cached_catalog(parsed, cache)
+            merged = get_merged_models(cache)
+            files = [m["file"] for m in merged]
+            # Built-in en-fa stays once at the top; remote ar & tr-az appended.
+            self.assertEqual(files.count("en-fa.tzf"), 1)
+            self.assertIn("tr-az.tzf", files)
+            self.assertIn("ar.tzf", files)
 
 
 class TestUpdater(unittest.TestCase):

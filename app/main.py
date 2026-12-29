@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import sys
 import threading
+import time
+import uuid
 from pathlib import Path
 
 # Allow running directly via `python app/main.py` from any cwd.
@@ -25,17 +27,20 @@ from app.config import (
     apply_text_polish,
     ensure_data_dir,
     find_model,
+    group_word_segments,
     helper_file_exists,
     load_settings,
     model_exists,
+    reset_app_data,
     save_settings,
 )
 from app.downloader import ModelDownloader
 from app.engine.wasm_engine import TinyASRWasmEngine
-from app.file_transcribe import decode_media_to_pcm16k
+from app.file_transcribe import decode_media_to_pcm16k, get_ffmpeg_status
 from app.hotkeys import GlobalHotkeyManager, format_hotkey_display
 from app.i18n import is_rtl, tr
 from app.injector import inject_text
+from app.model_catalog import ModelCatalogSync, cache_is_stale, check_model_has_update, get_merged_models
 from app.server import LocalAssetServer
 from app.ui.pill import FloatingPill
 from app.ui.tray import TrayController
@@ -46,8 +51,9 @@ from app.updater import AppUpdater
 class DictationController(QObject):
     """Coordinates hotkeys, microphone, embedded WASM engine, pill HUD, and tray."""
 
-    _file_decoded = Signal(object)  # numpy pcm16k
-    _file_decode_failed = Signal(str, str)  # name, err
+    _model_update_checked = Signal(dict)
+    _file_decoded = Signal(str, object)  # job_id, numpy pcm16k
+    _file_decode_failed = Signal(str, str)  # job_id, err
 
     def __init__(self, app: QApplication) -> None:
         super().__init__(app)
@@ -57,8 +63,10 @@ class DictationController(QObject):
         self._quitting: bool = False
         self._latest_text: str = ""
         self._cancelled: bool = False
-        self._streamed_text: str = ""
-        self._active_file_name: str = ""
+        self._file_jobs: list[dict] = []
+        self._active_job_id: str | None = None
+        self._active_cancel_event: threading.Event | None = None
+        self._last_job_push: float = 0.0
         self._dashboard: WebDashboardWindow | None = None
 
         self._server = LocalAssetServer(ROOT_DIR, models_dir=MODELS_DIR)
@@ -66,6 +74,7 @@ class DictationController(QObject):
 
         self._engine = TinyASRWasmEngine(self._server, self)
         self._downloader = ModelDownloader(models_dir=MODELS_DIR, parent=self)
+        self._catalog = ModelCatalogSync(parent=self)
         self._updater = AppUpdater(parent=self)
         self._mic = MicRecorder(self)
         self._hotkeys = GlobalHotkeyManager(self)
@@ -87,6 +96,8 @@ class DictationController(QObject):
             self._bootstrap_queue.append(self._settings.model_file)
         if self._bootstrap_queue:
             QTimer.singleShot(800, self._download_next_bootstrap)
+        if cache_is_stale():
+            QTimer.singleShot(2500, self._catalog.refresh)
 
         # Open full Dashboard on normal launch (skip when started with --tray).
         if "--tray" not in sys.argv:
@@ -101,7 +112,6 @@ class DictationController(QObject):
         self._engine.ready.connect(self._on_engine_ready)
         self._engine.model_loading.connect(self._on_model_loading)
         self._engine.model_loaded.connect(self._on_model_loaded)
-        self._engine.committed_text.connect(self._on_committed_text)
         self._engine.partial_text.connect(self._on_partial_text)
         self._engine.final_text.connect(self._on_final_text)
         self._engine.file_progress.connect(self._on_file_progress)
@@ -110,20 +120,19 @@ class DictationController(QObject):
 
         self._downloader.progress.connect(self._on_dl_progress)
         self._downloader.finished.connect(self._on_dl_finished)
+        self._downloader.cancelled.connect(self._on_dl_cancelled)
         self._downloader.failed.connect(self._on_dl_failed)
+        self._catalog.catalog_updated.connect(self._on_catalog_updated)
+        self._catalog.catalog_failed.connect(self._on_catalog_failed)
+        self._model_update_checked.connect(
+            lambda payload: self._dashboard is not None and self._dashboard.push_model_update_status(payload)
+        )
         self._updater.update_checked.connect(self._on_update_checked)
         self._updater.update_progress.connect(self._on_update_progress)
         self._updater.update_finished.connect(self._on_update_finished)
         self._updater.restart_requested.connect(self.quit)
-        self._file_decoded.connect(
-            lambda pcm: self._engine.transcribe_pcm_file(
-                self._settings.model_file, self._settings.lang, pcm
-            )
-        )
-        self._file_decode_failed.connect(
-            lambda name, err: self._dashboard is not None
-            and self._dashboard.push_file_progress(0.0, status="error", name=name, err=err)
-        )
+        self._file_decoded.connect(self._on_file_decoded)
+        self._file_decode_failed.connect(self._on_file_decode_failed)
 
         self._mic.chunk_ready.connect(self._engine.push_audio)
         self._mic.level_changed.connect(self._pill.set_level)
@@ -168,6 +177,7 @@ class DictationController(QObject):
         if self._dashboard is not None:
             self._dashboard.update_engine_state("loading")
         self._engine.load_model(target)
+        self._start_next_file_job()
 
     def _on_model_loading(self, model_file: str) -> None:
         self._state = "loading"
@@ -181,11 +191,22 @@ class DictationController(QObject):
             self._tray.set_state("ready", model_file.replace(".tzf", ""))
             if self._dashboard is not None:
                 self._dashboard.update_engine_state("ready")
+        self._start_next_file_job()
 
     def _on_engine_error(self, message: str) -> None:
         self._tray.set_state("error", "engine")
         self._pill.show_state("error", message[:48], auto_hide_ms=2200)
         self._state = "ready"
+        # Prevent file queue deadlock if WASM errored during an active file job.
+        if self._active_job_id is not None:
+            job = self._find_job(self._active_job_id)
+            if job is not None and job["status"] != "cancelled":
+                job["status"] = "error"
+                job["error"] = message
+            self._active_job_id = None
+            self._active_cancel_event = None
+            self._push_jobs(force=True)
+            self._start_next_file_job()
 
     def _on_mic_error(self, _message: str) -> None:
         lang = self._settings.ui_lang
@@ -196,10 +217,15 @@ class DictationController(QObject):
     def start_dictation(self) -> None:
         if self._state == "listening":
             return
+        active_job = self._find_job(self._active_job_id)
+        if active_job is not None and active_job["status"] == "running":
+            if self._dashboard is not None:
+                self._dashboard.push_toast("Finish or cancel file transcription first.")
+            self._pill.show_state("error", "File running", auto_hide_ms=1400)
+            return
         lang = self._settings.ui_lang
         self._cancelled = False
         self._latest_text = ""
-        self._streamed_text = ""
 
         if not self._engine.is_ready or not self._engine.is_model_loaded(self._settings.model_file):
             self._pill.show_state("loading", tr(lang, "pill_loading"))
@@ -260,20 +286,6 @@ class DictationController(QObject):
             "cancelled", tr(self._settings.ui_lang, "pill_cancelled"), auto_hide_ms=700
         )
 
-    def _on_committed_text(self, chunk: str) -> None:
-        if self._state != "listening" or self._settings.insert_mode != "streaming":
-            return
-        polished = apply_text_polish(chunk.strip(), self._settings)
-        if not polished:
-            return
-        prefix = " " if self._streamed_text else ""
-        inject_text(
-            prefix + polished,
-            auto_paste=self._settings.auto_paste,
-            restore_clipboard=self._settings.restore_clipboard,
-        )
-        self._streamed_text = (self._streamed_text + prefix + polished).strip()
-
     def _on_partial_text(self, text: str) -> None:
         if self._state in ("listening", "refining"):
             self._latest_text = text
@@ -301,28 +313,11 @@ class DictationController(QObject):
             self._pill.show_state("cancelled", tr(lang, "pill_empty"), auto_hide_ms=900)
             return
 
-        if self._settings.insert_mode == "streaming" and self._streamed_text:
-            # Avoid duplicating words already typed live during speech.
-            if final.startswith(self._streamed_text):
-                tail = final[len(self._streamed_text) :].strip()
-                result = (
-                    inject_text(
-                        " " + tail,
-                        auto_paste=self._settings.auto_paste,
-                        restore_clipboard=self._settings.restore_clipboard,
-                    )
-                    if tail
-                    else "inserted"
-                )
-            else:
-                result = "inserted"
-            self._streamed_text = ""
-        else:
-            result = inject_text(
-                final,
-                auto_paste=self._settings.auto_paste,
-                restore_clipboard=self._settings.restore_clipboard,
-            )
+        result = inject_text(
+            final,
+            auto_paste=self._settings.auto_paste,
+            restore_clipboard=self._settings.restore_clipboard,
+        )
         append_history(final, self._settings.model_file, self._settings.lang)
         if self._dashboard is not None:
             self._dashboard.refresh_history()
@@ -374,9 +369,21 @@ class DictationController(QObject):
             self._dashboard.preview_sound_requested.connect(self._on_preview_sound)
             self._dashboard.start_dictation_requested.connect(self._on_tray_toggle)
             self._dashboard.download_model_requested.connect(self._on_download_model)
+            self._dashboard.check_model_update_requested.connect(self._on_check_model_update)
+            self._dashboard.cancel_download_requested.connect(self._on_cancel_download)
+            self._dashboard.delete_model_requested.connect(self._on_delete_model)
+            self._dashboard.refresh_catalog_requested.connect(self._catalog.refresh)
             self._dashboard.transcribe_file_requested.connect(self._on_transcribe_file)
+            self._dashboard.enqueue_files_requested.connect(self._on_enqueue_files)
+            self._dashboard.cancel_file_job_requested.connect(self._on_cancel_file_job)
+            self._dashboard.remove_file_job_requested.connect(self._on_remove_file_job)
+            self._dashboard.retry_file_job_requested.connect(self._on_retry_file_job)
+            self._dashboard.clear_done_jobs_requested.connect(self._on_clear_done_jobs)
             self._dashboard.check_update_requested.connect(self._updater.check)
             self._dashboard.apply_update_requested.connect(self._updater.apply_update)
+            self._dashboard.reset_data_requested.connect(self._on_reset_data)
+            self._dashboard.set_file_jobs_provider(lambda: self._public_file_jobs())
+            self._dashboard.set_ffmpeg_available(bool(get_ffmpeg_status()["available"]))
         if page is not None:
             self._dashboard.switch_tab(page)
         self._dashboard.show()
@@ -394,6 +401,52 @@ class DictationController(QObject):
 
     def _on_download_model(self, model_file: str) -> None:
         self._downloader.download(model_file)
+
+    def _on_check_model_update(self, model_file: str) -> None:
+        def _run() -> None:
+            res = check_model_has_update(model_file, [MODELS_DIR, ROOT_DIR / "models"])
+            self._model_update_checked.emit(res)
+
+        threading.Thread(target=_run, daemon=True).start()
+
+    def _on_cancel_download(self, model_file: str) -> None:
+        self._downloader.cancel(model_file)
+
+    def _on_delete_model(self, model_file: str) -> None:
+        from app.downloader import is_safe_model_name
+        if not is_safe_model_name(model_file):
+            return
+        removed = False
+        for base in (MODELS_DIR, ROOT_DIR / "models"):
+            for cand in (base / f"{model_file}.gz", base / model_file):
+                if cand.is_file():
+                    try:
+                        cand.unlink()
+                        removed = True
+                    except OSError:
+                        pass
+        if model_file == self._settings.model_file and not model_exists(model_file):
+            self._state = "no_model"
+            if self._dashboard is not None:
+                self._dashboard.update_engine_state("no_model")
+        if self._dashboard is not None:
+            self._dashboard.push_state()
+            if removed:
+                self._dashboard.push_toast("Model deleted")
+
+    def _on_dl_cancelled(self, model_file: str) -> None:
+        kind = "helper" if model_file.endswith(".gz") else "model"
+        if self._dashboard is not None:
+            self._dashboard.push_download_progress(model_file, 0, 0, status="cancelled", kind=kind)
+
+    def _on_catalog_updated(self, count: int) -> None:
+        if self._dashboard is not None:
+            self._dashboard.push_state()
+            self._dashboard.push_toast(f"Catalog updated ({count} models)")
+
+    def _on_catalog_failed(self, err: str) -> None:
+        if self._dashboard is not None:
+            self._dashboard.push_toast(f"Catalog sync failed: {err}")
 
     def _on_dl_progress(self, model_file: str, done: int, total: int) -> None:
         if self._dashboard is not None:
@@ -434,43 +487,209 @@ class DictationController(QObject):
             status = "installing" if (ok and "Installing" in message) else ("updated" if ok else "error")
             self._dashboard.push_update_status({"status": status, "message": message})
 
-    def _on_transcribe_file(self, path: str) -> None:
-        name = Path(path).name
-        if not self._engine.is_ready or not self._engine.is_model_loaded(self._settings.model_file):
-            if self._dashboard is not None:
-                self._dashboard.push_file_progress(0.0, status="error", name=name, err="Model not ready yet.")
+    def _public_file_jobs(self) -> list[dict]:
+        return [
+            {
+                "id": j["id"],
+                "name": j["name"],
+                "size_mb": j["size_mb"],
+                "model_file": j["model_file"],
+                "lang": j["lang"],
+                "apply_polish": j["apply_polish"],
+                "status": j["status"],
+                "pct": j["pct"],
+                "duration_s": j["duration_s"],
+                "text": j["text"],
+                "words": j["words"],
+                "segments": j["segments"],
+                "error": j["error"],
+            }
+            for j in self._file_jobs
+        ]
+
+    def _find_job(self, job_id: str | None) -> dict | None:
+        if not job_id:
+            return None
+        return next((j for j in self._file_jobs if j["id"] == job_id), None)
+
+    def _push_jobs(self, force: bool = False) -> None:
+        if self._dashboard is None:
             return
-        self._active_file_name = name
-        if self._dashboard is not None:
-            self._dashboard.push_file_progress(0.02, status="decoding", name=name)
+        now = time.monotonic()
+        if not force and (now - self._last_job_push) < 0.12:
+            return
+        self._last_job_push = now
+        self._dashboard.push_file_jobs(self._public_file_jobs())
 
-        def _decode_and_run() -> None:
+    def _on_transcribe_file(self, path: str) -> None:
+        self._on_enqueue_files([path], self._settings.model_file, self._settings.lang, self._settings.polish_enabled)
+
+    def _on_enqueue_files(self, paths: list[str], model_file: str, lang: str, apply_polish: bool) -> None:
+        target_model = model_file or self._settings.model_file
+        info = next((m for m in get_merged_models() if m["file"] == target_model), None) or find_model(target_model)
+        target_lang = lang if lang in info["langs"] else info["default_lang"]
+        for raw_path in paths:
+            p = Path(raw_path)
+            if not p.is_file():
+                continue
             try:
-                pcm = decode_media_to_pcm16k(path)
-                self._file_decoded.emit(pcm)
-            except Exception as exc:
-                self._file_decode_failed.emit(name, str(exc))
+                size_mb = round(p.stat().st_size / (1024 * 1024), 1)
+            except OSError:
+                size_mb = 0.0
+            self._file_jobs.append(
+                {
+                    "id": uuid.uuid4().hex[:10],
+                    "path": str(p),
+                    "name": p.name,
+                    "size_mb": size_mb,
+                    "model_file": target_model,
+                    "lang": target_lang,
+                    "apply_polish": bool(apply_polish),
+                    "status": "queued",
+                    "pct": 0.0,
+                    "duration_s": 0.0,
+                    "text": "",
+                    "words": [],
+                    "segments": [],
+                    "error": "",
+                }
+            )
+        self._push_jobs(force=True)
+        self._start_next_file_job()
 
-        threading.Thread(target=_decode_and_run, daemon=True).start()
+    def _start_next_file_job(self) -> None:
+        if self._active_job_id is not None:
+            return
+        next_job = next((j for j in self._file_jobs if j["status"] == "queued"), None)
+        if next_job is None:
+            return
+
+        if not model_exists(next_job["model_file"]):
+            next_job["status"] = "error"
+            next_job["error"] = f"Model not installed: {next_job['model_file']}"
+            self._push_jobs(force=True)
+            self._start_next_file_job()
+            return
+
+        if not self._engine.is_ready:
+            return
+
+        if not self._engine.is_model_loaded(next_job["model_file"]):
+            # Trigger load and wait cleanly for _on_model_loaded to resume queue.
+            self._engine.load_model(next_job["model_file"])
+            return
+
+        self._active_job_id = next_job["id"]
+        next_job["status"] = "decoding"
+        next_job["pct"] = 0.02
+        cancel_ev = threading.Event()
+        self._active_cancel_event = cancel_ev
+        self._push_jobs(force=True)
+
+        job_id = next_job["id"]
+        path = next_job["path"]
+
+        def _decode() -> None:
+            try:
+                pcm = decode_media_to_pcm16k(path, cancel_event=cancel_ev)
+                self._file_decoded.emit(job_id, pcm)
+            except Exception as exc:
+                self._file_decode_failed.emit(job_id, str(exc))
+
+        threading.Thread(target=_decode, daemon=True).start()
+
+    def _on_file_decoded(self, job_id: str, pcm) -> None:  # noqa: ANN001
+        job = self._find_job(job_id)
+        if job is None or job["status"] == "cancelled" or self._active_job_id != job_id:
+            return
+        if self._state in ("listening", "refining"):
+            QTimer.singleShot(400, lambda jid=job_id, arr=pcm: self._on_file_decoded(jid, arr))
+            return
+        job["duration_s"] = round(float(pcm.size) / 16000.0, 1)
+        job["status"] = "running"
+        job["pct"] = 0.08
+        self._push_jobs(force=True)
+        self._engine.transcribe_pcm_file(job["model_file"], job["lang"], pcm)
+
+    def _on_file_decode_failed(self, job_id: str, err: str) -> None:
+        job = self._find_job(job_id)
+        if job is not None and job["status"] != "cancelled":
+            job["status"] = "error" if err != "Cancelled" else "cancelled"
+            job["error"] = "" if err == "Cancelled" else err
+        if self._active_job_id == job_id:
+            self._active_job_id = None
+            self._active_cancel_event = None
+        self._push_jobs(force=True)
+        self._start_next_file_job()
 
     def _on_file_progress(self, pct: float) -> None:
-        if self._dashboard is not None:
-            self._dashboard.push_file_progress(pct, status="running", name=self._active_file_name)
+        job = self._find_job(self._active_job_id)
+        if job is None or job["status"] != "running":
+            return
+        job["pct"] = max(0.08, min(0.99, float(pct)))
+        self._push_jobs(force=False)
 
     def _on_file_done(self, text: str, words: list) -> None:
-        polished = apply_text_polish(text.strip(), self._settings)
-        if polished:
-            append_history(
-                polished,
-                self._settings.model_file,
-                self._settings.lang,
-                words=words,
-                source=self._active_file_name or None,
-            )
-        if self._dashboard is not None:
-            self._dashboard.push_file_progress(1.0, status="done", name=self._active_file_name)
-            self._dashboard.refresh_history()
-        self._active_file_name = ""
+        job = self._find_job(self._active_job_id)
+        self._active_job_id = None
+        self._active_cancel_event = None
+        if job is not None and job["status"] != "cancelled":
+            raw = text.strip()
+            segs = group_word_segments(words or [], raw)
+            if job["apply_polish"]:
+                temp = Settings(polish_enabled=True, polish_rules=self._settings.polish_rules)
+                final = apply_text_polish(raw, temp)
+                segs = [{**sg, "text": apply_text_polish(sg["text"], temp)} for sg in segs]
+            else:
+                final = raw
+            job["text"] = final
+            job["words"] = words or []
+            job["segments"] = segs
+            job["pct"] = 1.0
+            job["status"] = "done"
+            if final:
+                append_history(
+                    final,
+                    job["model_file"],
+                    job["lang"],
+                    words=words,
+                    source=job["name"],
+                )
+            if self._dashboard is not None:
+                self._dashboard.refresh_history()
+        self._push_jobs(force=True)
+        self._start_next_file_job()
+
+    def _on_retry_file_job(self, job_id: str) -> None:
+        job = self._find_job(job_id)
+        if job is None or job["status"] not in ("error", "cancelled"):
+            return
+        job["status"] = "queued"
+        job["pct"] = 0.0
+        job["error"] = ""
+        self._push_jobs(force=True)
+        self._start_next_file_job()
+
+    def _on_cancel_file_job(self, job_id: str) -> None:
+        job = self._find_job(job_id)
+        if job is None:
+            return
+        if job["status"] in ("queued", "decoding", "running"):
+            job["status"] = "cancelled"
+            if self._active_job_id == job_id and self._active_cancel_event is not None:
+                self._active_cancel_event.set()
+            self._push_jobs(force=True)
+
+    def _on_remove_file_job(self, job_id: str) -> None:
+        if self._active_job_id == job_id:
+            self._on_cancel_file_job(job_id)
+            return
+        self._file_jobs = [j for j in self._file_jobs if j["id"] != job_id]
+        self._push_jobs(force=True)
+
+    def _on_clear_done_jobs(self) -> None:
+        self._file_jobs = [j for j in self._file_jobs if j["status"] in ("queued", "decoding", "running")]
+        self._push_jobs(force=True)
 
     def _on_preview_sound(self, kind: str) -> None:
         play_cue(
@@ -516,6 +735,21 @@ class DictationController(QObject):
         self._hotkeys.configure(self._settings.hotkey, self._settings.recording_mode)
         if new_settings.model_file != prev_model and self._engine.is_ready:
             self._engine.load_model(new_settings.model_file)
+
+    def _on_reset_data(self) -> None:
+        from app.ui.web_dashboard import _set_windows_startup
+
+        prev_model = self._settings.model_file
+        self._settings = reset_app_data()
+        _set_windows_startup(self._settings.start_with_windows)
+        self._apply_theme_and_layout()
+        self._hotkeys.configure(self._settings.hotkey, self._settings.recording_mode)
+        if self._engine.is_ready and model_exists(self._settings.model_file) and self._settings.model_file != prev_model:
+            self._engine.load_model(self._settings.model_file)
+        if cache_is_stale():
+            self._catalog.refresh()
+        if self._dashboard is not None:
+            self._dashboard.set_settings(self._settings)
 
     def show_history(self) -> None:
         self.show_dashboard(page="history")

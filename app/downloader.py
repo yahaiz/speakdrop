@@ -27,17 +27,26 @@ class ModelDownloader(QObject):
 
     progress = Signal(str, int, int)  # key, bytes_done, bytes_total
     finished = Signal(str)  # key
+    cancelled = Signal(str)  # key
     failed = Signal(str, str)  # key, error_message
 
     def __init__(self, models_dir: Path = MODELS_DIR, parent: QObject | None = None) -> None:
         super().__init__(parent)
         self._models_dir = models_dir
-        self._active: set[str] = set()
+        self._active: dict[str, threading.Event] = {}
         self._lock = threading.Lock()
 
     def is_downloading(self, model_file: str) -> bool:
         with self._lock:
             return model_file in self._active
+
+    def cancel(self, key: str) -> bool:
+        with self._lock:
+            ev = self._active.get(key)
+            if ev is None:
+                return False
+            ev.set()
+            return True
 
     def download(self, model_file: str) -> bool:
         """Download a speech model such as 'en-fa.tzf' (fetches 'en-fa.tzf.gz')."""
@@ -54,15 +63,16 @@ class ModelDownloader(QObject):
         return self._start(filename, filename)
 
     def _start(self, key: str, remote_name: str) -> bool:
+        cancel_ev = threading.Event()
         with self._lock:
             if key in self._active:
                 return False
-            self._active.add(key)
+            self._active[key] = cancel_ev
 
-        threading.Thread(target=self._worker, args=(key, remote_name), daemon=True).start()
+        threading.Thread(target=self._worker, args=(key, remote_name, cancel_ev), daemon=True).start()
         return True
 
-    def _worker(self, key: str, remote_name: str) -> None:
+    def _worker(self, key: str, remote_name: str, cancel_ev: threading.Event) -> None:
         self._models_dir.mkdir(parents=True, exist_ok=True)
         url = f"{RAW_MODEL_BASE}/{remote_name}"
         dest = self._models_dir / remote_name
@@ -75,6 +85,8 @@ class ModelDownloader(QObject):
                 last_emit = 0.0
                 with open(part, "wb") as fh:
                     while True:
+                        if cancel_ev.is_set():
+                            raise InterruptedError("cancelled")
                         chunk = resp.read(CHUNK_SIZE)
                         if not chunk:
                             break
@@ -84,8 +96,17 @@ class ModelDownloader(QObject):
                         if now - last_emit >= 0.15 or (total > 0 and done >= total):
                             self.progress.emit(key, done, total)
                             last_emit = now
+            if cancel_ev.is_set():
+                raise InterruptedError("cancelled")
             os.replace(part, dest)
             self.finished.emit(key)
+        except InterruptedError:
+            try:
+                if part.exists():
+                    part.unlink()
+            except Exception:
+                pass
+            self.cancelled.emit(key)
         except Exception as exc:
             try:
                 if part.exists():
@@ -95,4 +116,4 @@ class ModelDownloader(QObject):
             self.failed.emit(key, str(exc))
         finally:
             with self._lock:
-                self._active.discard(key)
+                self._active.pop(key, None)

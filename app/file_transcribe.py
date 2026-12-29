@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import threading
+import time
 import wave
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -20,6 +23,11 @@ def find_ffmpeg() -> str | None:
         if candidate.is_file():
             return str(candidate)
     return shutil.which("ffmpeg")
+
+
+def get_ffmpeg_status() -> dict[str, Any]:
+    path = find_ffmpeg()
+    return {"available": path is not None, "path": path}
 
 
 def _resample_linear(pcm: np.ndarray, src_rate: int, dst_rate: int = 16000) -> np.ndarray:
@@ -48,7 +56,8 @@ def decode_wav_to_pcm16k(path: str | Path) -> np.ndarray:
     elif sample_width == 2:
         data = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768.0
     elif sample_width == 3:
-        b = np.frombuffer(raw, dtype=np.uint8).reshape(-1, 3)
+        usable = (len(raw) // 3) * 3
+        b = np.frombuffer(raw[:usable], dtype=np.uint8).reshape(-1, 3)
         signed = (
             b[:, 0].astype(np.int32)
             | (b[:, 1].astype(np.int32) << 8)
@@ -62,12 +71,16 @@ def decode_wav_to_pcm16k(path: str | Path) -> np.ndarray:
         raise RuntimeError(f"Unsupported WAV sample width: {sample_width} bytes.")
 
     if channels > 1:
-        data = data.reshape(-1, channels).mean(axis=1)
+        usable_samples = (data.size // channels) * channels
+        data = data[:usable_samples].reshape(-1, channels).mean(axis=1)
 
     return _resample_linear(data, sample_rate, 16000)
 
 
-def decode_media_to_pcm16k(path: str | Path) -> np.ndarray:
+def decode_media_to_pcm16k(
+    path: str | Path,
+    cancel_event: threading.Event | None = None,
+) -> np.ndarray:
     """Return 16 kHz mono float32 samples from WAV (built-in) or any ffmpeg-supported format."""
     src = Path(path)
     if not src.exists():
@@ -75,9 +88,12 @@ def decode_media_to_pcm16k(path: str | Path) -> np.ndarray:
 
     if src.suffix.lower() == ".wav":
         try:
-            return decode_wav_to_pcm16k(src)
-        except wave.Error:
-            # Fall through to ffmpeg for IEEE float / compressed WAV variants.
+            pcm = decode_wav_to_pcm16k(src)
+            if cancel_event and cancel_event.is_set():
+                raise RuntimeError("Cancelled")
+            return pcm
+        except (wave.Error, EOFError, ValueError):
+            # Fall through to ffmpeg for IEEE float / compressed / unusual WAV variants.
             pass
 
     ffmpeg = find_ffmpeg()
@@ -106,18 +122,49 @@ def decode_media_to_pcm16k(path: str | Path) -> np.ndarray:
         "pipe:1",
     ]
     creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    proc = subprocess.run(
+    proc = subprocess.Popen(
         cmd,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         creationflags=creationflags,
-        check=False,
     )
+    out_chunks: list[bytes] = []
+    err_chunks: list[bytes] = []
+
+    def _read_stream(stream, buf: list[bytes]) -> None:  # noqa: ANN001
+        if stream is None:
+            return
+        while True:
+            data = stream.read(65536)
+            if not data:
+                break
+            buf.append(data)
+
+    t_out = threading.Thread(target=_read_stream, args=(proc.stdout, out_chunks), daemon=True)
+    t_err = threading.Thread(target=_read_stream, args=(proc.stderr, err_chunks), daemon=True)
+    t_out.start()
+    t_err.start()
+
+    while proc.poll() is None:
+        if cancel_event:
+            if cancel_event.wait(0.1):
+                proc.terminate()
+                try:
+                    proc.wait(timeout=2)
+                except Exception:
+                    proc.kill()
+                raise RuntimeError("Cancelled")
+        else:
+            time.sleep(0.1)
+
+    t_out.join(timeout=2)
+    t_err.join(timeout=2)
+
     if proc.returncode != 0:
-        err = proc.stderr.decode("utf-8", errors="replace").strip()
+        err = b"".join(err_chunks).decode("utf-8", errors="replace").strip()
         raise RuntimeError(err or "ffmpeg failed to decode media file.")
 
-    pcm = np.frombuffer(proc.stdout, dtype=np.float32).copy()
+    pcm = np.frombuffer(b"".join(out_chunks), dtype=np.float32).copy()
     if pcm.size == 0:
         raise RuntimeError("No audio stream found in file.")
     return pcm

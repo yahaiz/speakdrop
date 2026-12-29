@@ -233,8 +233,99 @@
     overflow-y: auto;
     padding: 32px 42px 48px;
   }
-  main::-webkit-scrollbar { width: 6px; }
-  main::-webkit-scrollbar-thumb { background: var(--divider); border-radius: 99px; }
+  /* Global custom scrollbars (no native arrow buttons anywhere) */
+  *::-webkit-scrollbar { width: 7px; height: 7px; }
+  *::-webkit-scrollbar-track { background: transparent; }
+  *::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.16);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+    transition: background 0.18s ease;
+  }
+  *::-webkit-scrollbar-thumb:hover { background: rgba(0, 0, 0, 0.30); background-clip: content-box; }
+  *::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+  *::-webkit-scrollbar-corner { background: transparent; }
+  body.theme-dark *::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); background-clip: content-box; }
+  body.theme-dark *::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.34); background-clip: content-box; }
+
+  /* Branded text selection */
+  ::selection { background: var(--accent-soft); color: var(--text); }
+
+  /* Custom range slider */
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--seg-track);
+    outline: none;
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid var(--group);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+    transition: transform 0.14s var(--ease);
+  }
+  input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.14); }
+
+  /* Custom search cancel button & minimal textarea resize */
+  input[type="search"]::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--muted);
+    opacity: 0.45;
+    cursor: pointer;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E") center/11px no-repeat;
+  }
+  input[type="search"]::-webkit-search-cancel-button:hover { opacity: 0.85; }
+  ::-webkit-resizer { display: none; }
+
+  /* Custom floating dropdown (replaces native browser <select>) */
+  .dd-wrap { position: relative; min-width: 196px; }
+  .dd-trigger {
+    width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    font: inherit; font-size: 12.5px; font-weight: 500; color: var(--text);
+    background: var(--bg); border: 1px solid var(--border-soft); border-radius: 9px;
+    padding: 6px 12px; cursor: pointer;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+  }
+  .dd-trigger:hover { border-color: var(--accent); }
+  .dd-wrap.open .dd-trigger {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+    background: var(--group);
+  }
+  .dd-chevron { width: 14px; height: 14px; color: var(--muted); flex-shrink: 0; transition: transform 0.2s var(--ease); }
+  .dd-wrap.open .dd-chevron { transform: rotate(180deg); color: var(--accent); }
+  .dd-menu {
+    position: absolute; top: calc(100% + 6px); inset-inline-start: 0; min-width: 100%; width: max-content; max-width: 280px;
+    background: var(--group); border: 1px solid var(--group-border); border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.16), 0 2px 8px rgba(0,0,0,0.06);
+    padding: 5px; z-index: 60;
+    opacity: 0; transform: translateY(-4px) scale(0.98); pointer-events: none;
+    transition: opacity 0.16s var(--ease), transform 0.18s var(--ease);
+  }
+  body.theme-dark .dd-menu { box-shadow: 0 16px 38px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.06); }
+  .dd-wrap.open .dd-menu { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
+  .dd-opt {
+    width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    border: none; background: transparent; color: var(--text); font: inherit; font-size: 12.5px;
+    padding: 8px 10px; border-radius: 8px; cursor: pointer; text-align: start;
+    transition: background 0.12s ease, color 0.12s ease;
+  }
+  .dd-opt:hover { background: var(--hover-row); }
+  .dd-opt.selected { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .dd-opt:disabled { opacity: 0.42; cursor: not-allowed; }
+  .dd-opt svg { width: 13px; height: 13px; flex-shrink: 0; }
 
   .page {
     display: none;
@@ -555,6 +646,28 @@
     transition: all 0.16s ease;
   }
   .soft-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .soft-btn.is-progress {
+    opacity: 1 !important;
+    border-color: var(--accent);
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    background: linear-gradient(
+      to right,
+      var(--accent-soft) 0%,
+      var(--accent-soft) var(--dl-pct, 0%),
+      transparent var(--dl-pct, 0%),
+      transparent 100%
+    );
+  }
+  html[dir="rtl"] .soft-btn.is-progress {
+    background: linear-gradient(
+      to left,
+      var(--accent-soft) 0%,
+      var(--accent-soft) var(--dl-pct, 0%),
+      transparent var(--dl-pct, 0%),
+      transparent 100%
+    );
+  }
 
   .danger-btn {
     border: none;
@@ -699,6 +812,59 @@
   .test-input { width: 100%; border: none; background: transparent; resize: vertical; font: inherit; font-size: 13.5px; line-height: 1.6; color: var(--text); padding: 13px 18px; min-height: 60px; outline: none; }
   .test-foot { display: flex; justify-content: space-between; align-items: center; padding: 6px 18px 10px; font-size: 11px; color: var(--muted); }
   mark.mark-del { background: rgba(200, 30, 30, 0.14); color: var(--danger); text-decoration: line-through; }
+
+  /* Dedicated Media Transcribe page */
+  .tr-picker {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 20px 22px; border-radius: 14px; border: 1.5px dashed var(--border-soft);
+    background: var(--group); box-shadow: var(--group-shadow); cursor: pointer; flex-wrap: wrap;
+    transition: border-color 0.18s var(--ease), background 0.18s var(--ease);
+  }
+  .tr-picker:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .tr-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .tr-opts { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 16px; flex-wrap: wrap; }
+  .tr-opt-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .tr-select {
+    font: inherit; font-size: 12.5px; color: var(--text); background: var(--bg);
+    border: 1px solid var(--border-soft); border-radius: 8px; padding: 5px 10px; cursor: pointer;
+  }
+  .tr-job { padding: 13px 16px; display: flex; flex-direction: column; gap: 8px; transition: background 0.16s ease; }
+  .tr-job + .tr-job { border-top: 1px solid var(--divider); }
+  .tr-job.active { background: var(--accent-soft); }
+  .tr-job-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .tr-job-name { font-size: 13px; font-weight: 600; direction: ltr; unicode-bidi: isolate; overflow-wrap: anywhere; }
+  .tr-chip-dim { opacity: 0.42; }
+  .tr-badge {
+    font-size: 10.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+    background: var(--kbd-bg); color: var(--muted); white-space: nowrap;
+  }
+  .tr-badge.done { background: rgba(16, 185, 129, 0.14); color: #059669; }
+  body.theme-dark .tr-badge.done { color: #34d399; }
+  .tr-badge.running, .tr-badge.decoding { background: var(--accent-soft); color: var(--accent); }
+  .tr-badge.error { background: rgba(220, 38, 38, 0.12); color: var(--danger); }
+  .tr-seg-row { display: flex; align-items: flex-start; gap: 12px; padding: 11px 16px; }
+  .tr-seg-row + .tr-seg-row { border-top: 1px solid var(--divider); }
+  .tr-seg-copy { opacity: 0; transition: opacity 0.14s ease; }
+  .tr-seg-row:hover .tr-seg-copy, .tr-seg-row:focus-within .tr-seg-copy { opacity: 1; }
+  .tr-viewer-scroll { max-height: 360px; overflow-y: auto; }
+  .tr-viewer-search {
+    border: 1px solid var(--border-soft); background: var(--bg); color: var(--text);
+    border-radius: 8px; padding: 5px 10px; font: inherit; font-size: 12px; width: 170px;
+  }
+  .tr-ts {
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-size: 11.5px; color: var(--accent); background: var(--accent-soft);
+    padding: 2px 7px; border-radius: 6px; direction: ltr; flex-shrink: 0; font-variant-numeric: tabular-nums;
+  }
+  .tr-seg-text { font-size: 13.5px; line-height: 1.7; color: var(--text); flex: 1; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .tr-viewer-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 16px; border-bottom: 1px solid var(--divider); flex-wrap: wrap; }
+  .tr-viewer-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .tr-info-bar {
+    display: none; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 14px; border-radius: 11px; margin-bottom: 14px; font-size: 12px;
+    background: rgba(245, 158, 11, 0.11); border: 1px solid rgba(245, 158, 11, 0.35); color: var(--text);
+  }
+  .tr-info-bar.show { display: flex; }
 
   /* Mini-capsule wave/orb styles used inside .cap-pill */
   .mwave { display: flex; gap: 2px; align-items: center; height: 11px; }
@@ -928,10 +1094,322 @@
     z-index: 99;
   }
   .toast.show { opacity: 1; transform: translateY(0); }
+
+  /* ===== SIMPLE MODE (clean, jargon-free experience) ===== */
+  /* ===== SIMPLE MODE: 3-ZONE VOICE STUDIO LAYOUT ===== */
+  .simple-only { display: none; }
+  body.ui-simple .simple-only { display: flex; }
+  body.ui-simple aside { display: none !important; }
+  body.ui-simple .adv-only,
+  body.ui-simple .nav-btn[data-page="polish"],
+  body.ui-simple #btn-refresh-catalog,
+  body.ui-simple #restore-clip-row,
+  body.ui-simple #tr-job-settings-wrap,
+  body.ui-simple #btn-tr-srt,
+  body.ui-simple #btn-tr-vtt,
+  body.ui-simple [data-srt-idx],
+  body.ui-simple .history-meta .meta-chip { display: none !important; }
+
+  body.ui-simple .layout { flex-direction: column; }
+  body.ui-simple main {
+    padding: 20px 24px 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  body.ui-simple main > .page { width: 100%; max-width: 720px; }
+  body.ui-simple #page-overview .page-head,
+  body.ui-simple #page-overview .ov-hero,
+  body.ui-simple #page-overview .ov-grid,
+  body.ui-simple #page-overview .section-head,
+  body.ui-simple #page-overview #ov-recent { display: none !important; }
+
+  /* Zone A: Minimal Header Bar (56px) */
+  .s-header {
+    display: none;
+    height: 56px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 22px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--divider);
+    gap: 12px;
+  }
+  body.ui-simple .s-header { display: flex; }
+  .s-brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .s-brand img { width: 26px; height: 26px; border-radius: 50%; object-fit: contain; flex-shrink: 0; }
+  .s-brand-name { font-size: 14px; font-weight: 700; color: var(--text); }
+  .s-ready-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11.5px; color: var(--muted);
+    padding: 2px 8px; border-radius: 99px; background: var(--sidebar);
+  }
+  .s-ready-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green, #16a34a); flex-shrink: 0; }
+  .s-ready-dot.loading { background: #f59e0b; }
+  .s-ready-dot.no_model, .s-ready-dot.error { background: var(--danger); }
+
+  .s-nav-seg {
+    display: inline-flex; align-items: center; gap: 2px;
+    background: var(--sidebar); padding: 3px; border-radius: 99px;
+    border: 1px solid var(--divider);
+  }
+  .s-nav-seg button {
+    border: none; background: transparent; color: var(--muted);
+    font: inherit; font-size: 12.5px; font-weight: 500;
+    padding: 5px 15px; border-radius: 99px; cursor: pointer;
+    transition: all 0.16s ease; white-space: nowrap;
+  }
+  .s-nav-seg button:hover { color: var(--text); }
+  .s-nav-seg button.active {
+    background: var(--group); color: var(--text); font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+
+  .s-header-end { display: flex; align-items: center; gap: 8px; }
+  .s-gear-btn {
+    position: relative;
+    width: 34px; height: 34px; border-radius: 50%;
+    border: 1px solid var(--card-ring); background: var(--group);
+    color: var(--text); cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: border-color 0.16s ease, background 0.16s ease;
+  }
+  .s-gear-btn:hover { border-color: var(--border-soft); background: var(--row-hover); }
+  .s-gear-btn svg { width: 16px; height: 16px; }
+  .s-upd-dot {
+    position: absolute; top: 5px; inset-inline-end: 5px;
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--danger); display: none;
+    box-shadow: 0 0 0 2px var(--group);
+  }
+  .s-upd-dot.show { display: block; }
+  .s-mode-btn {
+    border: 1px solid var(--card-ring); background: var(--group); color: var(--muted);
+    font: inherit; font-size: 11.5px; font-weight: 600;
+    padding: 6px 12px; border-radius: 99px; cursor: pointer;
+    transition: all 0.16s ease; white-space: nowrap;
+  }
+  .s-mode-btn:hover { color: var(--text); border-color: var(--border-soft); }
+
+  /* Zone B: The Voice Stage */
+  .s-home {
+    display: none; flex-direction: column; gap: 20px; width: 100%;
+    padding-top: 8px;
+  }
+  body.ui-simple #page-overview .s-home { display: flex; }
+
+  .s-stage {
+    background: var(--group);
+    border: 1px solid var(--group-border);
+    border-radius: 22px;
+    padding: 30px 28px 24px;
+    box-shadow: var(--card-shadow);
+    display: flex; flex-direction: column; align-items: center; text-align: center;
+    gap: 18px;
+  }
+  .s-lang-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .s-lang-label { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+  .s-lang-pills { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 7px; }
+  .ov-lang-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid var(--card-ring); background: var(--bg); color: var(--text);
+    border-radius: 99px; padding: 6px 14px; font: inherit; font-size: 12.5px; font-weight: 500;
+    cursor: pointer; transition: all 0.16s ease;
+  }
+  .ov-lang-chip:hover { border-color: var(--border-soft); }
+  .ov-lang-chip.active {
+    background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600;
+  }
+  .ov-lang-chip svg { width: 12px; height: 12px; opacity: 0.7; }
+
+  .s-mic-zone { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 6px 0 2px; }
+  .s-mic-btn {
+    position: relative;
+    width: 82px; height: 82px; border-radius: 50%; border: none;
+    background: var(--accent); color: #fff; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    box-shadow: 0 10px 28px rgba(40, 48, 128, 0.28), 0 0 0 8px var(--accent-soft);
+    transition: transform 0.2s var(--ease), box-shadow 0.22s var(--ease), filter 0.16s ease;
+    animation: sMicPulse 3.2s ease-in-out infinite;
+  }
+  .s-mic-btn:hover { transform: scale(1.05); filter: brightness(1.06); }
+  .s-mic-btn:active { transform: scale(0.97); }
+  .s-mic-btn svg { width: 32px; height: 32px; }
+  @keyframes sMicPulse {
+    0%, 100% { box-shadow: 0 10px 26px rgba(40, 48, 128, 0.26), 0 0 0 7px var(--accent-soft); }
+    50% { box-shadow: 0 12px 32px rgba(40, 48, 128, 0.34), 0 0 0 14px rgba(40, 48, 128, 0.06); }
+  }
+  .s-mic-label { font-size: 15px; font-weight: 700; color: var(--text); }
+
+  .s-shortcut-row {
+    display: flex; flex-direction: column; align-items: center; gap: 7px;
+  }
+  .s-hint { font-size: 12.5px; color: var(--muted); max-width: 420px; line-height: 1.55; }
+
+  .s-meta-row {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px;
+    padding-top: 6px; border-top: 1px solid var(--divider); width: 100%;
+  }
+  .s-mini-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid transparent; background: var(--bg); color: var(--muted);
+    border-radius: 99px; padding: 5px 12px; font: inherit; font-size: 11.5px; font-weight: 500;
+    cursor: pointer; transition: all 0.16s ease;
+  }
+  .s-mini-pill:hover { color: var(--text); border-color: var(--card-ring); }
+  .s-mini-pill svg { width: 13px; height: 13px; flex-shrink: 0; }
+
+  /* Zone C: Compact Utility Dock */
+  .s-drop-strip {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    background: var(--group); border: 1.5px dashed var(--border-soft);
+    border-radius: 16px; padding: 13px 16px; cursor: pointer;
+    transition: border-color 0.18s ease, background 0.18s ease;
+  }
+  .s-drop-strip:hover, .s-drop-strip.drag-over {
+    border-color: var(--accent); background: var(--accent-soft);
+  }
+  .s-drop-info { display: flex; align-items: center; gap: 11px; min-width: 0; }
+  .s-drop-info svg { width: 19px; height: 19px; color: var(--accent); flex-shrink: 0; }
+  .s-drop-text { font-size: 13px; font-weight: 600; color: var(--text); }
+
+  .s-recent-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 4px; margin-bottom: -10px;
+  }
+  .s-recent-title { font-size: 12px; font-weight: 600; color: var(--muted); }
+  .s-recent-list { display: flex; flex-direction: column; }
+  .s-recent-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 11px 6px; border-bottom: 1px solid var(--divider);
+  }
+  .s-recent-row:last-child { border-bottom: none; }
+  .s-recent-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+  .s-recent-txt {
+    font-size: 13.5px; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .s-recent-time { font-size: 11.5px; color: var(--muted); }
+  .s-recent-empty {
+    text-align: center; padding: 18px 10px; font-size: 12.5px; color: var(--muted);
+  }
+
+  /* Simple-mode Settings Slide-over Sheet */
+  .s-sheet-backdrop {
+    position: fixed; inset: 0; z-index: 160;
+    background: rgba(15, 17, 24, 0.32); backdrop-filter: blur(4px);
+    display: none; justify-content: flex-end;
+  }
+  html[dir="rtl"] .s-sheet-backdrop { justify-content: flex-start; }
+  .s-sheet-backdrop.show { display: flex; animation: obFade 0.18s ease; }
+  .s-sheet {
+    width: min(390px, 94vw); height: 100%;
+    background: var(--group); border-inline-start: 1px solid var(--divider);
+    box-shadow: -8px 0 36px rgba(0,0,0,0.16);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  html[dir="rtl"] .s-sheet { border-inline-start: none; border-inline-end: 1px solid var(--divider); box-shadow: 8px 0 36px rgba(0,0,0,0.16); }
+  .s-sheet-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 20px; border-bottom: 1px solid var(--divider);
+  }
+  .s-sheet-title { font-size: 15px; font-weight: 700; color: var(--text); }
+  .s-sheet-body {
+    flex: 1; overflow-y: auto; padding: 16px 20px;
+    display: flex; flex-direction: column; gap: 16px;
+  }
+  .s-sheet-sec { display: flex; flex-direction: column; gap: 8px; }
+  .s-sheet-lbl { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+  .s-sheet-card {
+    background: var(--bg); border: 1px solid var(--divider); border-radius: 14px;
+    padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .s-sheet-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .s-sheet-foot {
+    padding: 14px 20px; border-top: 1px solid var(--divider);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--sidebar);
+  }
+
+  /* ===== FIRST-RUN WELCOME WIZARD ===== */
+  .ob-overlay {
+    position: fixed; inset: 0; z-index: 200;
+    background: rgba(15, 17, 24, 0.42);
+    backdrop-filter: blur(12px);
+    display: none; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  .ob-overlay.show { display: flex; animation: obFade 0.24s var(--ease); }
+  @keyframes obFade { from { opacity: 0; } to { opacity: 1; } }
+  .ob-card {
+    width: 100%; max-width: 580px;
+    background: var(--group); border: 1px solid var(--group-border);
+    border-radius: 20px; padding: 28px 28px 22px;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.28);
+    display: flex; flex-direction: column; gap: 18px;
+  }
+  .ob-head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; }
+  .ob-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: contain; }
+  .ob-title { font-size: 20px; font-weight: 700; color: var(--text); }
+  .ob-sub { font-size: 13px; color: var(--muted); max-width: 440px; }
+  .ob-step { display: none; flex-direction: column; gap: 12px; }
+  .ob-step.active { display: flex; animation: pageIn 0.22s var(--ease); }
+  .ob-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .ob-choice {
+    border: 1.5px solid var(--card-ring); background: var(--bg);
+    border-radius: 14px; padding: 14px 16px; cursor: pointer;
+    text-align: start; font: inherit; color: var(--text);
+    display: flex; flex-direction: column; gap: 4px;
+    transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+  }
+  .ob-choice:hover { border-color: var(--border-soft); }
+  .ob-choice.active {
+    border-color: var(--accent); background: var(--accent-soft);
+    box-shadow: 0 0 0 2px var(--accent-soft);
+  }
+  .ob-choice strong { font-size: 13.5px; }
+  .ob-choice span { font-size: 11.5px; color: var(--muted); }
+  .ob-lang-list { display: flex; flex-direction: column; gap: 8px; }
+  .ob-lang-list .ob-choice { flex-shrink: 0; }
+  .ob-adv-bar { display: none; align-items: center; justify-content: space-between; gap: 10px; }
+  .ob-adv-count { font-size: 11.5px; color: var(--muted); }
+  .ob-foot {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-top: 12px; border-top: 1px solid var(--divider); gap: 12px;
+  }
+  .ob-dots { display: flex; align-items: center; gap: 6px; }
+  .ob-dot { width: 7px; height: 7px; border-radius: 99px; background: var(--switch-off); transition: all 0.2s ease; }
+  .ob-dot.active { width: 20px; background: var(--accent); }
+  .ob-mini-caps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .ob-pos-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; direction: ltr; }
 </style>
 </head>
 <body>
 <div class="window">
+  <!-- Zone A: Minimal Header Bar for Simple Mode -->
+  <header class="s-header" id="simple-header">
+    <div class="s-brand">
+      <img src="speakdrop-logo.png" alt="SpeakDrop" />
+      <span class="s-brand-name" id="s-brand-name">SpeakDrop</span>
+      <span class="s-ready-pill" id="s-ready-pill">
+        <span class="s-ready-dot" id="s-ready-dot"></span>
+        <span id="s-ready-label"></span>
+      </span>
+    </div>
+    <nav class="s-nav-seg" id="s-nav-seg" aria-label="Primary">
+      <button type="button" class="active" data-spage="overview" data-i18n="s_nav_home"></button>
+      <button type="button" data-spage="transcribe" data-i18n="s_nav_files"></button>
+      <button type="button" data-spage="history" data-i18n="nav_history"></button>
+    </nav>
+    <div class="s-header-end">
+      <button type="button" class="s-gear-btn" id="btn-s-settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+        <span class="s-upd-dot" id="s-upd-dot"></span>
+      </button>
+      <button type="button" class="s-mode-btn" id="btn-s-adv" data-i18n="mode_advanced"></button>
+    </div>
+  </header>
   <div class="layout">
     <aside>
       <div class="brand">
@@ -943,6 +1421,10 @@
       <button class="nav-btn active" type="button" data-page="overview">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></svg>
         <span data-i18n="nav_overview"></span>
+      </button>
+      <button class="nav-btn" type="button" data-page="transcribe">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="m9.5 14.5 2.5-2.5 2.5 2.5"/></svg>
+        <span data-i18n="nav_transcribe"></span>
       </button>
       <button class="nav-btn" type="button" data-page="history">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
@@ -973,12 +1455,57 @@
           <span id="aside-ver-label">v1.1.0</span>
           <button class="link-reset" type="button" id="btn-aside-update" data-i18n="update_check"></button>
         </div>
+        <button class="link-reset" type="button" id="btn-aside-mode" style="align-self:flex-start;margin-top:4px;font-size:11.5px"></button>
       </div>
     </aside>
 
     <main>
       <!-- OVERVIEW -->
       <section class="page active" id="page-overview">
+        <!-- Simple Mode: Voice Studio Stage + Utility Dock -->
+        <div class="s-home" id="simple-home">
+          <div class="s-stage">
+            <div class="s-lang-wrap">
+              <span class="s-lang-label" data-i18n="s_lang_lbl"></span>
+              <div class="s-lang-pills" id="s-lang-pills"></div>
+            </div>
+            <div class="s-mic-zone">
+              <button type="button" class="s-mic-btn" id="btn-s-mic" aria-label="Start speaking">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><line x1="12" y1="18" x2="12" y2="21"/></svg>
+              </button>
+              <span class="s-mic-label" data-i18n="s_start_talk"></span>
+            </div>
+            <div class="s-shortcut-row">
+              <span class="hk-group" id="s-hotkey" dir="ltr"></span>
+              <span class="s-hint" data-i18n="s_hero_hint"></span>
+            </div>
+            <div class="s-meta-row">
+              <button type="button" class="s-mini-pill" id="btn-s-mic-chip">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/></svg>
+                <span id="s-mic-name">—</span>
+              </button>
+              <button type="button" class="s-mini-pill" id="btn-s-preview">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="8" rx="4"/><circle cx="9" cy="12" r="1.3"/></svg>
+                <span data-i18n="s_preview_pill"></span>
+              </button>
+            </div>
+          </div>
+
+          <div class="s-drop-strip" role="button" tabindex="0" id="s-drop-strip">
+            <div class="s-drop-info">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span class="s-drop-text" data-i18n="s_drop_title"></span>
+            </div>
+            <span class="soft-btn" data-i18n="file_pick_btn"></span>
+          </div>
+
+          <div class="s-recent-head">
+            <span class="s-recent-title" data-i18n="recent_items"></span>
+            <button type="button" class="link-reset" id="btn-s-view-all" data-i18n="view_all"></button>
+          </div>
+          <div class="s-recent-list" id="s-recent-list"></div>
+        </div>
+
         <div class="page-head">
           <div>
             <h2 class="page-title" data-i18n="nav_overview"></h2>
@@ -1015,7 +1542,7 @@
             <span class="soft-btn" data-i18n="file_pick_btn"></span>
           </div>
 
-          <div class="group" style="display:flex;flex-direction:column;justify-content:space-between">
+          <div class="group" id="ov-update-card" style="display:flex;flex-direction:column;justify-content:space-between">
             <div class="g-row" style="flex-wrap:wrap">
               <div class="row-meta" style="flex:1;min-width:140px">
                 <span class="row-title" data-i18n="update_lbl"></span>
@@ -1043,6 +1570,85 @@
         <div class="group" id="ov-recent"></div>
       </section>
 
+      <!-- TRANSCRIBE MEDIA -->
+      <section class="page" id="page-transcribe">
+        <h2 class="page-title" data-i18n="nav_transcribe"></h2>
+        <p class="page-sub" data-i18n="tr_sub"></p>
+
+        <div class="tr-info-bar" id="tr-ffmpeg-bar">
+          <span data-i18n="tr_ffmpeg_missing"></span>
+          <button type="button" class="soft-btn" id="btn-tr-recheck-ff" data-i18n="btn_refresh" style="padding:4px 10px;font-size:11px"></button>
+        </div>
+
+        <div class="tr-picker" role="button" tabindex="0" id="tr-picker-card">
+          <div style="display:flex;align-items:center;gap:14px">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <div class="row-meta">
+              <span class="row-title" data-i18n="tr_add_files"></span>
+              <div class="tr-chips" id="tr-format-chips">
+                <span class="meta-chip">WAV</span><span class="meta-chip" data-ff="1">MP3</span><span class="meta-chip" data-ff="1">M4A</span>
+                <span class="meta-chip" data-ff="1">OGG</span><span class="meta-chip" data-ff="1">FLAC</span><span class="meta-chip" data-ff="1">MP4</span><span class="meta-chip" data-ff="1">WebM</span>
+              </div>
+            </div>
+          </div>
+          <span class="pill-btn" data-i18n="tr_select_btn"></span>
+        </div>
+
+        <div id="tr-job-settings-wrap">
+        <div class="group-label" data-i18n="tr_job_settings"></div>
+        <div class="group" style="overflow:visible">
+          <div class="tr-opts">
+            <div class="tr-opt-group">
+              <span class="row-sub" id="tr-model-lbl" data-i18n="lbl_model"></span>
+              <div class="dd-wrap" id="tr-model-dd">
+                <button type="button" class="dd-trigger" id="tr-model-btn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="tr-model-lbl">
+                  <span id="tr-model-btn-text">—</span>
+                  <svg class="dd-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <div class="dd-menu" role="listbox" id="tr-model-menu"></div>
+              </div>
+            </div>
+            <div class="tr-opt-group">
+              <span class="row-sub" data-i18n="tr_lang_lbl"></span>
+              <div class="seg" role="radiogroup" id="tr-lang-seg"></div>
+            </div>
+            <div class="tr-opt-group">
+              <span class="row-sub" id="tr-polish-lbl" data-i18n="nav_polish"></span>
+              <button type="button" class="switch" role="switch" aria-labelledby="tr-polish-lbl" id="tr-sw-polish"></button>
+            </div>
+          </div>
+        </div>
+        <div class="group-footnote" data-i18n="tr_opts_hint"></div>
+        </div>
+
+        <div class="group-label section-head">
+          <span id="tr-queue-title" data-i18n="tr_queue_lbl"></span>
+          <button type="button" class="link-reset" id="btn-tr-clear-done" data-i18n="tr_clear_done" style="display:none"></button>
+        </div>
+        <div class="group" id="tr-queue-list"></div>
+
+        <div id="tr-viewer-section" style="display:none">
+          <div class="group-label" data-i18n="tr_viewer_lbl"></div>
+          <div class="group">
+            <div class="tr-viewer-head">
+              <div class="row-meta">
+                <span class="tr-job-name" id="tr-viewer-name"></span>
+                <span class="row-sub" id="tr-viewer-meta"></span>
+              </div>
+              <div class="tr-viewer-actions">
+                <input type="search" class="tr-viewer-search" id="tr-viewer-search" dir="auto" />
+                <button type="button" class="soft-btn" id="btn-tr-copy" data-i18n="tt_copy"></button>
+                <button type="button" class="soft-btn" id="btn-tr-copy-ts" data-i18n="tr_copy_ts"></button>
+                <button type="button" class="soft-btn" id="btn-tr-txt" aria-label="Export TXT" style="padding:4px 10px;font-size:11px">TXT</button>
+                <button type="button" class="soft-btn" id="btn-tr-srt" aria-label="Export SRT" style="padding:4px 10px;font-size:11px">SRT</button>
+                <button type="button" class="soft-btn" id="btn-tr-vtt" aria-label="Export VTT" style="padding:4px 10px;font-size:11px">VTT</button>
+              </div>
+            </div>
+            <div class="tr-viewer-scroll" id="tr-viewer-body"></div>
+          </div>
+        </div>
+      </section>
+
       <!-- APPEARANCE -->
       <section class="page" id="page-appearance">
         <h2 class="page-title" data-i18n="nav_appearance"></h2>
@@ -1068,6 +1674,19 @@
               <button type="button" data-val="de" lang="de">Deutsch</button>
             </div>
           </div>
+          <div class="g-row g-row-wrap">
+            <div class="row-meta">
+              <span class="row-title" data-i18n="lbl_ui_mode"></span>
+              <span class="row-sub" data-i18n="ui_mode_sub"></span>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <div class="seg" id="seg-ui-mode">
+                <button type="button" data-val="simple" data-i18n="mode_simple"></button>
+                <button type="button" data-val="advanced" data-i18n="mode_advanced"></button>
+              </div>
+              <button type="button" class="link-reset" id="btn-open-wizard" data-i18n="btn_setup_guide"></button>
+            </div>
+          </div>
         </div>
 
         <div class="group-label section-head">
@@ -1089,6 +1708,17 @@
           <div class="pos-bar-foot" id="pos-custom-bar" style="display:none">
             <span data-i18n="pos_custom"></span>
             <button type="button" class="link-reset" id="btn-reset-pos" data-i18n="pos_reset"></button>
+          </div>
+        </div>
+
+        <div class="group-label" data-i18n="sec_data"></div>
+        <div class="group">
+          <div class="g-row g-row-wrap">
+            <div class="row-meta">
+              <span class="row-title" data-i18n="lbl_reset_data"></span>
+              <span class="row-sub" data-i18n="reset_data_sub"></span>
+            </div>
+            <button type="button" class="danger-btn" id="btn-reset-data" data-i18n="btn_reset_data"></button>
           </div>
         </div>
       </section>
@@ -1118,28 +1748,27 @@
               <button type="button" data-val="toggle" data-i18n="mode_toggle"></button>
             </div>
           </div>
-          <div class="g-row g-row-wrap">
-            <div class="row-meta">
-              <span class="row-title" data-i18n="lbl_insert_mode"></span>
-              <span class="row-sub" data-i18n="insert_mode_sub"></span>
-            </div>
-            <div class="seg" id="seg-insert-mode">
-              <button type="button" data-val="batch" data-i18n="insert_batch"></button>
-              <button type="button" data-val="streaming" data-i18n="insert_streaming"></button>
-            </div>
-          </div>
           <div class="g-row g-row-wrap" id="dict-lang-row" style="display:none">
             <span class="row-title" data-i18n="lbl_dict_lang"></span>
             <div class="seg" id="seg-dict-lang"></div>
           </div>
         </div>
 
-        <div class="group-label" data-i18n="lbl_model"></div>
-        <div class="group" id="model-list"></div>
+        <div class="group-label section-head">
+          <span data-i18n="lbl_model"></span>
+          <button type="button" class="link-reset" id="btn-refresh-catalog" style="display:inline-flex;align-items:center;gap:5px">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+            <span data-i18n="btn_refresh_models"></span>
+          </button>
+        </div>
+        <div class="group" id="model-list" style="max-height:340px;overflow-y:auto"></div>
 
         <div class="group-label section-head">
           <span data-i18n="mic_title"></span>
-          <button type="button" class="link-reset" id="btn-refresh-mics" data-i18n="btn_refresh"></button>
+          <button type="button" class="link-reset" id="btn-refresh-mics" style="display:inline-flex;align-items:center;gap:5px">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+            <span data-i18n="btn_refresh"></span>
+          </button>
         </div>
         <div class="group" id="mic-list"></div>
 
@@ -1249,6 +1878,149 @@
 
 <div class="toast" id="toast"></div>
 
+<!-- Simple-Mode Settings Slide-over Sheet -->
+<div class="s-sheet-backdrop" id="s-settings-backdrop">
+  <div class="s-sheet" role="dialog" aria-modal="true">
+    <div class="s-sheet-head">
+      <span class="s-sheet-title" data-i18n="s_settings_title"></span>
+      <button type="button" class="icon-btn" id="btn-s-settings-close" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="s-sheet-body">
+      <div class="s-sheet-sec">
+        <span class="s-sheet-lbl" data-i18n="lbl_theme"></span>
+        <div class="seg" id="s-seg-theme" style="width:100%">
+          <button type="button" data-val="light" data-i18n="theme_light" style="flex:1"></button>
+          <button type="button" data-val="dark" data-i18n="theme_dark" style="flex:1"></button>
+          <button type="button" data-val="system" data-i18n="theme_system" style="flex:1"></button>
+        </div>
+      </div>
+      <div class="s-sheet-sec">
+        <span class="s-sheet-lbl" data-i18n="lbl_ui_lang"></span>
+        <div class="seg seg-lang" id="s-seg-lang" style="width:100%">
+          <button type="button" data-val="fa">فارسی</button>
+          <button type="button" data-val="en">EN</button>
+          <button type="button" data-val="ar">AR</button>
+          <button type="button" data-val="ru">RU</button>
+          <button type="button" data-val="de">DE</button>
+        </div>
+      </div>
+      <div class="s-sheet-sec">
+        <span class="s-sheet-lbl" data-i18n="sec_shortcut"></span>
+        <div class="s-sheet-card">
+          <div class="s-sheet-row">
+            <span class="row-title" data-i18n="lbl_hotkey"></span>
+            <span class="hk-group" id="s-sheet-hk" dir="ltr"></span>
+          </div>
+          <div class="s-sheet-row">
+            <button type="button" class="soft-btn" id="btn-s-open-dict" data-i18n="s_more_dict"></button>
+            <button type="button" class="soft-btn" id="btn-s-open-app" data-i18n="s_more_capsule"></button>
+          </div>
+        </div>
+      </div>
+      <div class="s-sheet-sec">
+        <span class="s-sheet-lbl" data-i18n="lbl_pill_style"></span>
+        <div class="ob-mini-caps" id="s-style-grid"></div>
+      </div>
+      <div class="s-sheet-sec">
+        <span class="s-sheet-lbl" data-i18n="update_lbl"></span>
+        <div class="s-sheet-card">
+          <div class="s-sheet-row">
+            <span class="row-sub" id="s-update-text">v1.2.0</span>
+            <button type="button" class="soft-btn" id="btn-s-update" data-i18n="update_check"></button>
+          </div>
+        </div>
+      </div>
+      <div class="s-sheet-sec">
+        <button type="button" class="link-reset" id="btn-s-wizard" data-i18n="btn_setup_guide" style="align-self:flex-start"></button>
+        <button type="button" class="danger-btn" id="btn-s-reset-data" data-i18n="btn_reset_data" style="align-self:flex-start"></button>
+      </div>
+    </div>
+    <div class="s-sheet-foot">
+      <span class="row-sub" id="s-sheet-ver">v1.2.0</span>
+      <button type="button" class="soft-btn" id="btn-s-sheet-adv" data-i18n="mode_advanced"></button>
+    </div>
+  </div>
+</div>
+
+<!-- FIRST-RUN WELCOME WIZARD -->
+<div class="ob-overlay" id="onboarding-overlay" role="dialog" aria-modal="true">
+  <div class="ob-card">
+    <div class="ob-head">
+      <img src="speakdrop-logo.png" alt="SpeakDrop" class="ob-logo" />
+      <div class="ob-title" id="ob-title"></div>
+      <div class="ob-sub" id="ob-sub"></div>
+    </div>
+
+    <!-- Step 1: UI language + Simple/Advanced mode -->
+    <div class="ob-step active" data-step="0">
+      <div class="seg seg-lang" id="ob-lang-seg" style="justify-content:center">
+        <button type="button" data-val="fa" lang="fa">فارسی</button>
+        <button type="button" data-val="en" lang="en">English</button>
+        <button type="button" data-val="ar" lang="ar">العربية</button>
+        <button type="button" data-val="ru" lang="ru">Русский</button>
+        <button type="button" data-val="de" lang="de">Deutsch</button>
+      </div>
+      <div class="ob-cards" id="ob-mode-cards">
+        <button type="button" class="ob-choice" data-mode="simple">
+          <strong data-i18n="mode_simple"></strong>
+          <span data-i18n="mode_simple_desc"></span>
+        </button>
+        <button type="button" class="ob-choice" data-mode="advanced">
+          <strong data-i18n="mode_advanced"></strong>
+          <span data-i18n="mode_advanced_desc"></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Step 2: Which language do you speak? -->
+    <div class="ob-step" data-step="1">
+      <div class="ob-adv-bar" id="ob-speech-toolbar">
+        <span class="ob-adv-count" id="ob-speech-count"></span>
+        <button type="button" class="link-reset" id="ob-btn-refresh-models" style="display:inline-flex;align-items:center;gap:5px">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          <span data-i18n="btn_refresh_models"></span>
+        </button>
+      </div>
+      <input type="search" class="rule-input" id="ob-speech-search" dir="auto" style="flex:0 0 auto;display:none" />
+      <div class="ob-lang-list" id="ob-speech-list" style="max-height:280px;overflow-y:auto;padding:2px 6px 4px 2px"></div>
+    </div>
+
+    <!-- Step 3: Capsule style & position -->
+    <div class="ob-step" data-step="2">
+      <div class="ob-mini-caps" id="ob-style-grid"></div>
+      <div class="ob-pos-grid" id="ob-pos-grid">
+        <button type="button" class="pos-tile" data-pos="top-left"><span class="pos-mini pm-tl"><i></i></span><span data-i18n="pos_top_left"></span></button>
+        <button type="button" class="pos-tile" data-pos="top-center"><span class="pos-mini pm-tc"><i></i></span><span data-i18n="pos_top_center"></span></button>
+        <button type="button" class="pos-tile" data-pos="top-right"><span class="pos-mini pm-tr"><i></i></span><span data-i18n="pos_top_right"></span></button>
+        <button type="button" class="pos-tile" data-pos="bottom-left"><span class="pos-mini pm-bl"><i></i></span><span data-i18n="pos_bottom_left"></span></button>
+        <button type="button" class="pos-tile" data-pos="bottom-center"><span class="pos-mini pm-bc"><i></i></span><span data-i18n="pos_bottom_center"></span></button>
+        <button type="button" class="pos-tile" data-pos="bottom-right"><span class="pos-mini pm-br"><i></i></span><span data-i18n="pos_bottom_right"></span></button>
+      </div>
+    </div>
+
+    <!-- Step 4: Ready -->
+    <div class="ob-step" data-step="3">
+      <div class="ov-hero" style="margin:0;justify-content:center;flex-direction:column;text-align:center">
+        <div class="ov-hero-title" style="justify-content:center">
+          <span data-i18n="hero_hold_lbl"></span>
+          <span class="hk-group" id="ob-hotkey-chips"></span>
+        </div>
+        <div class="ov-hero-meta" data-i18n="ob_ready_note"></div>
+      </div>
+    </div>
+
+    <div class="ob-foot">
+      <button type="button" class="soft-btn" id="ob-btn-back" data-i18n="ob_back"></button>
+      <div class="ob-dots" id="ob-dots">
+        <span class="ob-dot active"></span><span class="ob-dot"></span><span class="ob-dot"></span><span class="ob-dot"></span>
+      </div>
+      <button type="button" class="pill-btn" id="ob-btn-next"></button>
+    </div>
+  </div>
+</div>
+
 <script>
 const COPY_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
 const CHECK_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
@@ -1307,9 +2079,6 @@ const I18N = {
     file_pick_btn: "انتخاب فایل",
     file_decoding: "در حال استخراج صدا...",
     file_done_toast: "تبدیل فایل کامل شد",
-    lbl_insert_mode: "روش درج متن",
-    insert_mode_sub: "تایپ زنده فقط کلمات تثبیت‌شده را درج می‌کند",
-    insert_batch: "درج یکجا", insert_streaming: "تایپ زنده",
     btn_download: "دانلود", dl_done_toast: "مدل دانلود شد",
     export_all_txt: "خروجی TXT همه",
     exported_toast: "خروجی ذخیره شد",
@@ -1344,6 +2113,52 @@ const I18N = {
     polish_remove_lbl: "(حذف)",
     polish_matches_lbl: "جایگزینی",
     mic_refreshed: "میکروفون‌ها بروزرسانی شدند",
+    nav_transcribe: "تبدیل فایل",
+    tr_sub: "تبدیل هم‌زمان چند فایل صوتی و ویدیویی به متن و زیرنویس کاملاً لوکال",
+    tr_ffmpeg_missing: "FFmpeg نصب نیست — فایل‌های WAV بدون نیاز به آن تبدیل می‌شوند؛ برای MP3/M4A/MP4 آن را نصب کنید.",
+    tr_add_files: "افزودن یک یا چند فایل صوتی / ویدیویی",
+    tr_select_btn: "انتخاب فایل‌ها",
+    tr_job_settings: "تنظیمات تبدیل",
+    tr_queue_lbl: "صف تبدیل",
+    tr_clear_done: "پاک کردن انجام‌شده‌ها",
+    tr_queue_empty: "هنوز فایلی اضافه نشده است.",
+    tr_viewer_lbl: "متن و زمان‌بندی",
+    tr_view_btn: "مشاهده",
+    tr_cancel_btn: "لغو",
+    tr_st_queued: "در صف", tr_st_decoding: "استخراج صدا", tr_st_running: "در حال تبدیل",
+    tr_st_done: "تکمیل شد", tr_st_error: "خطا", tr_st_cancelled: "لغو شد",
+    tr_words_lbl: "کلمه",
+    tr_lang_lbl: "زبان فایل",
+    tr_opts_hint: "این تنظیمات فقط روی فایل‌هایی که از این به بعد اضافه می‌کنید اعمال می‌شود.",
+    tr_retry_btn: "تلاش مجدد",
+    tr_copy_ts: "کپی با زمان",
+    tr_viewing_btn: "در حال نمایش",
+    tr_no_speech: "صدایی در این فایل تشخیص داده نشد.",
+    btn_refresh_models: "بروزرسانی لیست مدل‌ها",
+    catalog_syncing: "در حال دریافت لیست مدل‌ها از گیت‌هاب...",
+    lbl_ui_mode: "حالت داشبورد",
+    ui_mode_sub: "حالت ساده گزینه‌های فنی را پنهان می‌کند",
+    mode_simple: "ساده", mode_advanced: "پیشرفته",
+    mode_simple_desc: "فقط زبان خود را انتخاب کنید و صحبت کنید — بدون تنظیمات فنی",
+    mode_advanced_desc: "دسترسی کامل به اصلاح متن، زیرنویس، کاتالوگ مدل و تنظیمات دقیق",
+    btn_setup_guide: "راهنمای راه‌اندازی",
+    ob_t0: "به صدانگار خوش آمدید", ob_s0: "زبان برنامه و حالت داشبورد را انتخاب کنید.",
+    ob_t1: "به چه زبانی صحبت می‌کنید؟", ob_s1: "فقط زبانی که استفاده می‌کنید را بزنید؛ بقیه کارها خودکار انجام می‌شود.",
+    ob_t2: "کپسول شناور چطور و کجا باشد؟", ob_s2: "شکل و جای کپسول روی صفحه را انتخاب کنید (بعداً هم قابل تغییر است).",
+    ob_t3: "همه‌چیز آماده است!", ob_s3: "در هر برنامه‌ای کلید زیر را نگه دارید و صحبت کنید.",
+    ob_ready_note: "برای لغو در هر لحظه کلید Esc را بزنید.",
+    ob_back: "قبلی", ob_next: "ادامه", ob_finish: "شروع استفاده",
+    ob_installed: "آماده", ob_will_dl: "به‌صورت خودکار دانلود می‌شود",
+    ob_lang_en_fa: "فارسی و انگلیسی (ترکیبی)", ob_lang_fa: "فقط فارسی", ob_lang_en_ru: "انگلیسی / روسی / اوکراینی",
+    sec_data: "داده و بازنشانی", lbl_reset_data: "حذف دیتا و بازنشانی برنامه",
+    reset_data_sub: "تنظیمات و تاریخچه پاک می‌شوند و راهنمای راه‌اندازی دوباره باز می‌شود (مدل‌های دانلودشده حفظ می‌شوند).",
+    btn_reset_data: "حذف دیتا", reset_data_confirm: "برای حذف دوباره کلیک کنید", reset_data_done: "دیتای برنامه بازنشانی شد",
+    s_nav_home: "خانه", s_nav_files: "فایل", s_ready: "آماده",
+    s_lang_lbl: "زبان صحبت شما", s_start_talk: "شروع صحبت",
+    s_hero_hint: "هر جا هستید نگه دارید و صحبت کنید؛ متن همان‌جا تایپ می‌شود.",
+    s_preview_pill: "پیش‌نمایش کپسول", s_drop_title: "فایل صوتی یا ویدیویی دارید؟ اینجا رها کنید",
+    s_settings_title: "تنظیمات", s_more_dict: "میکروفون و کلید", s_more_capsule: "شکل و جای کپسول",
+    s_now: "همین الان", s_min_ago: "دقیقه پیش", s_hr_ago: "ساعت پیش", s_yesterday: "دیروز",
   },
   en: {
     dir: "ltr",
@@ -1396,9 +2211,6 @@ const I18N = {
     file_pick_btn: "Browse",
     file_decoding: "Decoding audio...",
     file_done_toast: "File transcribed",
-    lbl_insert_mode: "Text insertion",
-    insert_mode_sub: "Streaming inserts committed phrases live",
-    insert_batch: "Single batch", insert_streaming: "Live streaming",
     btn_download: "Download", dl_done_toast: "Model downloaded",
     export_all_txt: "Export all TXT",
     exported_toast: "Exported",
@@ -1433,6 +2245,52 @@ const I18N = {
     polish_remove_lbl: "(remove)",
     polish_matches_lbl: "replacements",
     mic_refreshed: "Microphones refreshed",
+    nav_transcribe: "Transcribe",
+    tr_sub: "Convert multiple audio and video files locally with timestamps and subtitles",
+    tr_ffmpeg_missing: "FFmpeg not found — WAV works built-in. Install FFmpeg for MP3/M4A/MP4/WebM.",
+    tr_add_files: "Add one or more audio / video files",
+    tr_select_btn: "Select files",
+    tr_job_settings: "Job settings",
+    tr_queue_lbl: "Queue",
+    tr_clear_done: "Clear finished",
+    tr_queue_empty: "No files queued yet.",
+    tr_viewer_lbl: "Timestamped transcript",
+    tr_view_btn: "View",
+    tr_cancel_btn: "Cancel",
+    tr_st_queued: "Queued", tr_st_decoding: "Decoding", tr_st_running: "Transcribing",
+    tr_st_done: "Done", tr_st_error: "Error", tr_st_cancelled: "Cancelled",
+    tr_words_lbl: "words",
+    tr_lang_lbl: "File language",
+    tr_opts_hint: "Applies to newly added files only.",
+    tr_retry_btn: "Retry",
+    tr_copy_ts: "Copy timed",
+    tr_viewing_btn: "Viewing",
+    tr_no_speech: "No speech detected in this file.",
+    btn_refresh_models: "Refresh catalog",
+    catalog_syncing: "Syncing model catalog from GitHub...",
+    lbl_ui_mode: "Dashboard mode",
+    ui_mode_sub: "Simple hides technical controls",
+    mode_simple: "Simple", mode_advanced: "Advanced",
+    mode_simple_desc: "Just pick your language and talk — zero technical clutter",
+    mode_advanced_desc: "Full access to Text Polish, subtitles, model manager, and fine tuning",
+    btn_setup_guide: "Setup guide",
+    ob_t0: "Welcome to SpeakDrop", ob_s0: "Choose your interface language and dashboard style.",
+    ob_t1: "Which language do you speak?", ob_s1: "Just pick your language — SpeakDrop handles everything else automatically.",
+    ob_t2: "Pick your capsule & position", ob_s2: "Choose how the floating pill looks and where it sits.",
+    ob_t3: "You're all set!", ob_s3: "Hold the shortcut below anywhere to start dictating.",
+    ob_ready_note: "Press Esc anytime to cancel recording.",
+    ob_back: "Back", ob_next: "Next", ob_finish: "Start using SpeakDrop",
+    ob_installed: "Ready", ob_will_dl: "Downloads automatically",
+    ob_lang_en_fa: "Persian + English", ob_lang_fa: "Persian only", ob_lang_en_ru: "English / Russian / Ukrainian",
+    sec_data: "Data & reset", lbl_reset_data: "Reset app data",
+    reset_data_sub: "Clears settings and history and re-opens the setup guide (downloaded models are kept).",
+    btn_reset_data: "Reset data", reset_data_confirm: "Click again to confirm", reset_data_done: "App data reset",
+    s_nav_home: "Home", s_nav_files: "Files", s_ready: "Ready",
+    s_lang_lbl: "Language you speak", s_start_talk: "Start speaking",
+    s_hero_hint: "Hold anywhere and speak; text appears right where your cursor is.",
+    s_preview_pill: "Preview capsule", s_drop_title: "Have an audio or video file? Drop it here",
+    s_settings_title: "Settings", s_more_dict: "Mic & shortcut", s_more_capsule: "Capsule & placement",
+    s_now: "Just now", s_min_ago: "min ago", s_hr_ago: "hr ago", s_yesterday: "Yesterday",
   },
   ar: {
     dir: "rtl",
@@ -1479,9 +2337,6 @@ const I18N = {
     file_pick_btn: "اختيار ملف",
     file_decoding: "جاري استخراج الصوت...",
     file_done_toast: "اكتمل تحويل الملف",
-    lbl_insert_mode: "طريقة الإدراج",
-    insert_mode_sub: "البث المباشر يدرج الكلمات المؤكدة فوراً",
-    insert_batch: "دفعة واحدة", insert_streaming: "كتابة مباشرة",
     btn_download: "تنزيل", dl_done_toast: "تم تنزيل النموذج",
     export_all_txt: "تصدير TXT للكل",
     exported_toast: "تم التصدير",
@@ -1516,6 +2371,52 @@ const I18N = {
     polish_remove_lbl: "(حذف)",
     polish_matches_lbl: "استبدال",
     mic_refreshed: "تم تحديث الميكروفونات",
+    nav_transcribe: "تحويل الملفات",
+    tr_sub: "تحويل عدة ملفات صوت وفيديو محلياً مع الطوابع الزمنية والترجمة",
+    tr_ffmpeg_missing: "FFmpeg غير مثبت — ملفات WAV تعمل مباشرة، ثبّت FFmpeg لدعم MP3/MP4.",
+    tr_add_files: "إضافة ملفات صوت أو فيديو",
+    tr_select_btn: "اختيار الملفات",
+    tr_job_settings: "إعدادات التحويل",
+    tr_queue_lbl: "قائمة الانتظار",
+    tr_clear_done: "مسح المكتملة",
+    tr_queue_empty: "لا توجد ملفات في القائمة.",
+    tr_viewer_lbl: "النص مع التوقيت",
+    tr_view_btn: "عرض",
+    tr_cancel_btn: "إلغاء",
+    tr_st_queued: "بالانتظار", tr_st_decoding: "استخراج الصوت", tr_st_running: "جاري التحويل",
+    tr_st_done: "مكتمل", tr_st_error: "خطأ", tr_st_cancelled: "ملغى",
+    tr_words_lbl: "كلمة",
+    tr_lang_lbl: "لغة الملف",
+    tr_opts_hint: "تُطبق على الملفات المضافة لاحقاً فقط.",
+    tr_retry_btn: "إعادة المحاولة",
+    tr_copy_ts: "نسخ مع التوقيت",
+    tr_viewing_btn: "معروض",
+    tr_no_speech: "لم يُكتشف كلام في هذا الملف.",
+    btn_refresh_models: "تحديث القائمة",
+    catalog_syncing: "جاري تحديث قائمة النماذج...",
+    lbl_ui_mode: "وضع لوحة التحكم",
+    ui_mode_sub: "الوضع البسيط يخفي الخيارات التقنية",
+    mode_simple: "بسيط", mode_advanced: "متقدم",
+    mode_simple_desc: "اختر لغتك وتحدث فقط دون تعقيد",
+    mode_advanced_desc: "وصول كامل لتحسين النص والترجمات وإدارة النماذج",
+    btn_setup_guide: "دليل الإعداد",
+    ob_t0: "مرحباً بك في SpeakDrop", ob_s0: "اختر لغة الواجهة ونمط لوحة التحكم.",
+    ob_t1: "بأي لغة تتحدث؟", ob_s1: "اختر لغتك وسيتم تجهيز كل شيء تلقائياً.",
+    ob_t2: "اختر شكل الكبسولة وموضعها", ob_s2: "يمكنك تغيير ذلك لاحقاً في أي وقت.",
+    ob_t3: "كل شيء جاهز!", ob_s3: "اضغط مع الاستمرار على الاختصار في أي مكان للبدء.",
+    ob_ready_note: "اضغط Esc في أي وقت للإلغاء.",
+    ob_back: "السابق", ob_next: "التالي", ob_finish: "ابدأ الاستخدام",
+    ob_installed: "جاهز", ob_will_dl: "سيتم التنزيل تلقائياً",
+    ob_lang_en_fa: "الفارسية والإنجليزية", ob_lang_fa: "الفارسية فقط", ob_lang_en_ru: "الإنجليزية / الروسية / الأوكرانية",
+    sec_data: "البيانات وإعادة الضبط", lbl_reset_data: "حذف البيانات وإعادة الضبط",
+    reset_data_sub: "يمسح الإعدادات والسجل ويعيد فتح دليل الإعداد (تبقى النماذج المنزّلة محفوظة).",
+    btn_reset_data: "حذف البيانات", reset_data_confirm: "انقر مرة أخرى للتأكيد", reset_data_done: "تمت إعادة ضبط البيانات",
+    s_nav_home: "الرئيسية", s_nav_files: "الملفات", s_ready: "جاهز",
+    s_lang_lbl: "اللغة التي تتحدثها", s_start_talk: "ابدأ التحدث",
+    s_hero_hint: "اضغط مع الاستمرار في أي مكان وتحدث؛ سيُكتب النص مباشرة.",
+    s_preview_pill: "معاينة الكبسولة", s_drop_title: "هل لديك ملف صوتي أو فيديو؟ أسقطه هنا",
+    s_settings_title: "الإعدادات", s_more_dict: "الميكروفون والاختصار", s_more_capsule: "الكبسولة والموضع",
+    s_now: "الآن", s_min_ago: "دقيقة مضت", s_hr_ago: "ساعة مضت", s_yesterday: "أمس",
   },
   ru: {
     dir: "ltr",
@@ -1563,9 +2464,6 @@ const I18N = {
     file_pick_btn: "Выбрать",
     file_decoding: "Декодирование аудио...",
     file_done_toast: "Файл расшифрован",
-    lbl_insert_mode: "Вставка текста",
-    insert_mode_sub: "Потоковый режим вводит готовые фразы на лету",
-    insert_batch: "Сразу всё", insert_streaming: "Потоково",
     btn_download: "Скачать", dl_done_toast: "Модель скачана",
     export_all_txt: "Экспорт TXT",
     exported_toast: "Экспортировано",
@@ -1600,6 +2498,52 @@ const I18N = {
     polish_remove_lbl: "(удалить)",
     polish_matches_lbl: "замен",
     mic_refreshed: "Микрофоны обновлены",
+    nav_transcribe: "Файлы",
+    tr_sub: "Локальная расшифровка аудио и видео с таймкодами и субтитрами",
+    tr_ffmpeg_missing: "FFmpeg не найден — WAV работает встроенно. Установите FFmpeg для MP3/MP4.",
+    tr_add_files: "Добавить аудио или видео файлы",
+    tr_select_btn: "Выбрать файлы",
+    tr_job_settings: "Параметры задачи",
+    tr_queue_lbl: "Очередь",
+    tr_clear_done: "Очистить готовые",
+    tr_queue_empty: "Очередь пуста.",
+    tr_viewer_lbl: "Текст с таймкодами",
+    tr_view_btn: "Открыть",
+    tr_cancel_btn: "Отмена",
+    tr_st_queued: "В очереди", tr_st_decoding: "Декодирование", tr_st_running: "Расшифровка",
+    tr_st_done: "Готово", tr_st_error: "Ошибка", tr_st_cancelled: "Отменено",
+    tr_words_lbl: "слов",
+    tr_lang_lbl: "Язык файла",
+    tr_opts_hint: "Применяется только к новым файлам.",
+    tr_retry_btn: "Повторить",
+    tr_copy_ts: "С таймкодами",
+    tr_viewing_btn: "Открыто",
+    tr_no_speech: "Речь в файле не обнаружена.",
+    btn_refresh_models: "Обновить каталог",
+    catalog_syncing: "Загрузка списка моделей...",
+    lbl_ui_mode: "Режим панели",
+    ui_mode_sub: "Простой режим скрывает технические настройки",
+    mode_simple: "Простой", mode_advanced: "Расширенный",
+    mode_simple_desc: "Просто выберите язык и диктуйте",
+    mode_advanced_desc: "Полный доступ к заменам, субтитрам и управлению моделями",
+    btn_setup_guide: "Мастер настройки",
+    ob_t0: "Добро пожаловать в SpeakDrop", ob_s0: "Выберите язык и режим интерфейса.",
+    ob_t1: "На каком языке вы говорите?", ob_s1: "Просто выберите язык — остальное настроим сами.",
+    ob_t2: "Выберите вид и позицию капсулы", ob_s2: "Позже это можно изменить.",
+    ob_t3: "Всё готово!", ob_s3: "Удерживайте сочетание клавиш ниже в любом окне.",
+    ob_ready_note: "Нажмите Esc в любой момент для отмены.",
+    ob_back: "Назад", ob_next: "Далее", ob_finish: "Начать",
+    ob_installed: "Готово", ob_will_dl: "Скачается автоматически",
+    ob_lang_en_fa: "Персидский + Английский", ob_lang_fa: "Только персидский", ob_lang_en_ru: "Английский / Русский / Украинский",
+    sec_data: "Данные и сброс", lbl_reset_data: "Сбросить данные приложения",
+    reset_data_sub: "Удаляет настройки и историю и снова открывает мастер (скачанные модели сохраняются).",
+    btn_reset_data: "Сбросить данные", reset_data_confirm: "Нажмите ещё раз для сброса", reset_data_done: "Данные сброшены",
+    s_nav_home: "Главная", s_nav_files: "Файлы", s_ready: "Готово",
+    s_lang_lbl: "Язык вашей речи", s_start_talk: "Начать говорить",
+    s_hero_hint: "Удерживайте в любом окне и говорите — текст появится прямо там.",
+    s_preview_pill: "Показать капсулу", s_drop_title: "Есть аудио или видео файл? Перетащите сюда",
+    s_settings_title: "Настройки", s_more_dict: "Микрофон и клавиша", s_more_capsule: "Вид и позиция",
+    s_now: "Только что", s_min_ago: "мин назад", s_hr_ago: "ч назад", s_yesterday: "Вчера",
   },
   de: {
     dir: "ltr",
@@ -1647,9 +2591,6 @@ const I18N = {
     file_pick_btn: "Auswählen",
     file_decoding: "Audio wird dekodiert...",
     file_done_toast: "Datei transkribiert",
-    lbl_insert_mode: "Texteinfügung",
-    insert_mode_sub: "Live-Streaming fügt bestätigte Wörter direkt ein",
-    insert_batch: "Gesamt", insert_streaming: "Live",
     btn_download: "Laden", dl_done_toast: "Modell heruntergeladen",
     export_all_txt: "Alle als TXT",
     exported_toast: "Exportiert",
@@ -1684,6 +2625,52 @@ const I18N = {
     polish_remove_lbl: "(entfernen)",
     polish_matches_lbl: "Ersetzungen",
     mic_refreshed: "Mikrofone aktualisiert",
+    nav_transcribe: "Dateien",
+    tr_sub: "Mehrere Audio- und Videodateien lokal mit Zeitstempeln transkribieren",
+    tr_ffmpeg_missing: "FFmpeg nicht gefunden — WAV funktioniert integriert. Installiere FFmpeg für MP3/MP4.",
+    tr_add_files: "Audio- oder Videodateien hinzufügen",
+    tr_select_btn: "Dateien wählen",
+    tr_job_settings: "Auftragseinstellungen",
+    tr_queue_lbl: "Warteschlange",
+    tr_clear_done: "Fertige entfernen",
+    tr_queue_empty: "Noch keine Dateien in der Warteschlange.",
+    tr_viewer_lbl: "Transkript mit Zeitstempeln",
+    tr_view_btn: "Ansehen",
+    tr_cancel_btn: "Abbrechen",
+    tr_st_queued: "Wartet", tr_st_decoding: "Dekodiere", tr_st_running: "Transkribiere",
+    tr_st_done: "Fertig", tr_st_error: "Fehler", tr_st_cancelled: "Abgebrochen",
+    tr_words_lbl: "Wörter",
+    tr_lang_lbl: "Dateisprache",
+    tr_opts_hint: "Gilt nur für neu hinzugefügte Dateien.",
+    tr_retry_btn: "Erneut",
+    tr_copy_ts: "Mit Zeit",
+    tr_viewing_btn: "Aktiv",
+    tr_no_speech: "Keine Sprache in dieser Datei erkannt.",
+    btn_refresh_models: "Katalog aktualisieren",
+    catalog_syncing: "Modellkatalog wird synchronisiert...",
+    lbl_ui_mode: "Dashboard-Modus",
+    ui_mode_sub: "Einfach blendet technische Optionen aus",
+    mode_simple: "Einfach", mode_advanced: "Erweitert",
+    mode_simple_desc: "Einfach Sprache wählen und lossprechen",
+    mode_advanced_desc: "Voller Zugriff auf Textkorrektur, Untertitel und Modellverwaltung",
+    btn_setup_guide: "Einrichtung",
+    ob_t0: "Willkommen bei SpeakDrop", ob_s0: "Wähle Sprache und Dashboard-Modus.",
+    ob_t1: "Welche Sprache sprichst du?", ob_s1: "Wähle einfach deine Sprache — alles andere läuft automatisch.",
+    ob_t2: "Kapsel & Position wählen", ob_s2: "Kann später jederzeit geändert werden.",
+    ob_t3: "Alles bereit!", ob_s3: "Halte das Tastenkürzel überall gedrückt, um zu diktieren.",
+    ob_ready_note: "Drücke Esc zum Abbrechen.",
+    ob_back: "Zurück", ob_next: "Weiter", ob_finish: "Starten",
+    ob_installed: "Bereit", ob_will_dl: "Wird automatisch geladen",
+    ob_lang_en_fa: "Persisch + Englisch", ob_lang_fa: "Nur Persisch", ob_lang_en_ru: "Englisch / Russisch / Ukrainisch",
+    sec_data: "Daten & Zurücksetzen", lbl_reset_data: "App-Daten zurücksetzen",
+    reset_data_sub: "Löscht Einstellungen und Verlauf und öffnet die Einrichtung erneut (Modelle bleiben erhalten).",
+    btn_reset_data: "Daten löschen", reset_data_confirm: "Erneut klicken zum Bestätigen", reset_data_done: "Daten zurückgesetzt",
+    s_nav_home: "Start", s_nav_files: "Dateien", s_ready: "Bereit",
+    s_lang_lbl: "Deine Sprache", s_start_talk: "Sprechen starten",
+    s_hero_hint: "Überall gedrückt halten und sprechen — der Text wird direkt eingefügt.",
+    s_preview_pill: "Kapsel zeigen", s_drop_title: "Audio- oder Videodatei? Einfach hier ablegen",
+    s_settings_title: "Einstellungen", s_more_dict: "Mikrofon & Kürzel", s_more_capsule: "Kapsel & Position",
+    s_now: "Gerade eben", s_min_ago: "Min. her", s_hr_ago: "Std. her", s_yesterday: "Gestern",
   },
 };
 
@@ -1699,13 +2686,15 @@ const STYLES = [
 let bridge = null;
 let state = {
   settings: {
-    hotkey: "ctrl+space", recording_mode: "hold", insert_mode: "batch", model_file: "en-fa.tzf",
+    hotkey: "ctrl+space", recording_mode: "hold", model_file: "en-fa.tzf",
     lang: "fa", ui_lang: "fa", theme: "light", pill_style: "obsidian",
     pill_position: "bottom-center", mic_device: null, auto_paste: true,
     sound_cues: false, sound_pack: "wood", sound_volume: 45, start_with_windows: false, polish_enabled: false, polish_rules: []
   },
-  models: [], mics: [], history: [], engine_state: "ready", system_dark: false, app_version: "1.1.0",
+  models: [], mics: [], history: [], engine_state: "ready", system_dark: false, app_version: "1.2.0", ffmpeg_available: true, file_jobs: [],
 };
+let trOpts = { model_file: "", lang: "", apply_polish: false };
+let trSelectedJobId = null;
 let capturing = false;
 let updateState = { status: "idle", version: "" };
 
@@ -1742,10 +2731,36 @@ function applyThemeAndLang() {
   document.documentElement.dir = dir;
   const dark = state.settings.theme === "dark" || (state.settings.theme === "system" && state.system_dark);
   document.body.classList.toggle("theme-dark", dark);
+  const isSimple = (state.settings.ui_mode || "simple") === "simple";
+  document.body.classList.toggle("ui-simple", isSimple);
+  document.querySelectorAll("#seg-ui-mode button").forEach(b => b.classList.toggle("active", b.dataset.val === (state.settings.ui_mode || "simple")));
+  const asideModeBtn = document.getElementById("btn-aside-mode");
+  if (asideModeBtn) {
+    asideModeBtn.textContent = isSimple ? t("mode_advanced") : t("mode_simple");
+    asideModeBtn.onclick = () => {
+      const next = isSimple ? "advanced" : "simple";
+      sendPatch({ ui_mode: next });
+      if (next === "simple") {
+        const cur = document.querySelector(".page.active")?.id || "";
+        if (cur === "page-polish") {
+          document.querySelector('.nav-btn[data-page="overview"]')?.click();
+        }
+      }
+      renderAll();
+    };
+  }
+  if (isSimple) {
+    const cur = document.querySelector(".page.active")?.id || "";
+    if (cur === "page-polish") {
+      document.querySelector('.nav-btn[data-page="overview"]')?.click();
+    }
+  }
   document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
   const brand = (I18N[l] && I18N[l].brand) || "SpeakDrop";
   const brandEl = document.getElementById("brand-name");
   if (brandEl) brandEl.textContent = brand;
+  const sBrandEl = document.getElementById("s-brand-name");
+  if (sBrandEl) sBrandEl.textContent = brand;
   document.title = brand;
   document.getElementById("history-search").placeholder = t("history_search");
   const rf = document.getElementById("rule-from"), rt = document.getElementById("rule-to"), pt = document.getElementById("polish-test-input");
@@ -1829,7 +2844,9 @@ function renderAll() {
   document.getElementById("aside-engine-label").textContent = stLabel;
   document.getElementById("ov-hotkey").innerHTML = keycaps(s.hotkey);
   const am = state.models.find(m => m.file === s.model_file);
-  document.getElementById("ov-model").textContent = am ? am.label : s.model_file;
+  document.getElementById("ov-model").innerHTML = am
+    ? `${esc(am.label)} · <bdi dir="ltr">${am.size_mb} MB</bdi>`
+    : esc(s.model_file);
   const dictRow = document.getElementById("dict-lang-row");
   const dictSeg = document.getElementById("seg-dict-lang");
   if (dictRow && dictSeg && am && Array.isArray(am.langs) && am.langs.length > 1) {
@@ -1844,6 +2861,7 @@ function renderAll() {
     dictRow.style.display = "none";
   }
   renderUpdateRow();
+  renderSimpleStudio();
   renderRows(document.getElementById("ov-recent"), (state.history || []).slice(0, 4).map((it, i) => ({ ...it, _idx: i })), false);
 
   document.getElementById("style-grid").innerHTML = STYLES.map(st => {
@@ -1872,7 +2890,6 @@ function renderAll() {
   document.querySelectorAll("#seg-theme button").forEach(b => b.classList.toggle("active", b.dataset.val === s.theme));
   document.querySelectorAll("#seg-lang button").forEach(b => b.classList.toggle("active", b.dataset.val === s.ui_lang));
   document.querySelectorAll("#seg-mode button").forEach(b => b.classList.toggle("active", b.dataset.val === s.recording_mode));
-  document.querySelectorAll("#seg-insert-mode button").forEach(b => b.classList.toggle("active", b.dataset.val === (s.insert_mode || "batch")));
 
   document.getElementById("hk-chips").innerHTML = keycaps(s.hotkey);
   const resetHkBtn = document.getElementById("btn-reset-hk");
@@ -1880,29 +2897,45 @@ function renderAll() {
   const verLbl = document.getElementById("aside-ver-label");
   if (verLbl) verLbl.textContent = `v${state.app_version || "1.1.0"}`;
 
+  const DL_ICON = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
+  const REFRESH_ICON = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>`;
   document.getElementById("model-list").innerHTML = state.models.map(m => {
     const active = s.model_file === m.file;
     const dl = dlProgress[m.file];
     let rightHtml = "";
-    if (!m.exists) {
-      if (dl && dl.status === "downloading") {
-        const pct = dl.total > 0 ? Math.min(100, Math.round((dl.done / dl.total) * 100)) : 0;
-        const mb = (dl.done / 1e6).toFixed(1);
-        rightHtml = `<div style="min-width:120px;display:flex;flex-direction:column;gap:4px">
-          <div class="progress-meta"><span>${mb} MB</span><span>${pct}%</span></div>
-          <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
-        </div>`;
-      } else {
-        rightHtml = `<button class="soft-btn" data-dl="${m.file}">${t("btn_download")}</button>`;
-      }
-    } else if (active) {
-      rightHtml = `<span class="check-mark">${CHECK_ICON}</span>`;
+    if (dl && dl.status === "downloading") {
+      const pct = dl.total > 0 ? Math.min(100, Math.round((dl.done / dl.total) * 100)) : 0;
+      const mb = (dl.done / 1e6).toFixed(1);
+      rightHtml = `<div style="display:flex;align-items:center;gap:10px">
+        <div style="min-width:116px;display:flex;flex-direction:column;gap:4px">
+          <div class="progress-meta"><bdi dir="ltr">${mb} MB</bdi><span>${pct}%</span></div>
+          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><div class="progress-fill" style="width:${pct}%"></div></div>
+        </div>
+        <button type="button" class="soft-btn" data-dl-cancel="${esc(m.file)}" style="padding:4px 10px;font-size:11px">${t("tr_cancel_btn")}</button>
+      </div>`;
+    } else if (!m.exists) {
+      rightHtml = `<button type="button" class="soft-btn" data-dl="${esc(m.file)}" style="display:inline-flex;align-items:center;gap:6px">${DL_ICON}<span>${t("btn_download")}</span></button>`;
     } else {
-      rightHtml = `<span class="radio-ring"></span>`;
+      const upd = modelUpdates[m.file];
+      const isDelConfirm = pendingModelDel === m.file;
+      let updHtml = "";
+      if (upd && upd.status === "update_available") {
+        updHtml = `<button type="button" class="soft-btn" data-dl="${esc(m.file)}" style="padding:4px 10px;font-size:11px;border-color:var(--accent);color:var(--accent)">${t("update_now")}</button>`;
+      } else {
+        updHtml = `<button type="button" class="icon-btn" data-check-model="${esc(m.file)}" ${upd && upd.status === "checking" ? "disabled" : ""} title="${esc(t("update_check"))}" aria-label="${esc(t("update_check"))}">${REFRESH_ICON}</button>`;
+      }
+      const delHtml = isDelConfirm
+        ? `<button type="button" class="danger-btn confirming" data-del-model="${esc(m.file)}" style="font-size:11px;padding:4px 9px">${t("tt_delete")}؟</button>`
+        : `<button type="button" class="icon-btn trash-btn" data-del-ask="${esc(m.file)}" title="${esc(t("tt_delete"))}" aria-label="${esc(t("tt_delete"))}">${TRASH_ICON}</button>`;
+      rightHtml = `<div style="display:flex;align-items:center;gap:4px">
+        ${updHtml}
+        ${delHtml}
+        ${active ? `<span class="check-mark" style="margin-inline-start:4px">${CHECK_ICON}</span>` : `<span class="radio-ring" style="margin-inline-start:4px"></span>`}
+      </div>`;
     }
     const langChips = Array.isArray(m.langs) ? m.langs.map(c => `<span class="meta-chip">${esc(c.toUpperCase())}</span>`).join(" ") : "";
-    return `<div class="g-row ${m.exists ? "clickable" : ""}" ${m.exists ? `data-model="${m.file}"` : ""}>
-      <div class="row-meta"><span class="row-title">${esc(m.label)}</span><span class="history-meta">${m.size_mb} MB ${langChips}</span></div>
+    return `<div class="g-row ${m.exists ? "clickable" : ""}" ${m.exists ? `data-model="${esc(m.file)}"` : ""}>
+      <div class="row-meta"><span class="row-title">${esc(m.label)}</span><span class="history-meta"><bdi dir="ltr">${m.size_mb} MB</bdi> ${langChips}</span></div>
       ${rightHtml}
     </div>`;
   }).join("");
@@ -1913,9 +2946,40 @@ function renderAll() {
     btn.onclick = ev => {
       ev.stopPropagation();
       const mf = btn.dataset.dl;
+      delete modelUpdates[mf];
       dlProgress[mf] = { done: 0, total: 1, status: "downloading" };
       renderAll();
       bridge?.downloadModel(mf);
+    };
+  });
+  document.querySelectorAll("#model-list button[data-check-model]").forEach(btn => {
+    btn.onclick = ev => {
+      ev.stopPropagation();
+      const mf = btn.dataset.checkModel;
+      modelUpdates[mf] = { status: "checking" };
+      renderAll();
+      bridge?.checkModelUpdate(mf);
+    };
+  });
+  document.querySelectorAll("#model-list button[data-dl-cancel]").forEach(btn => {
+    btn.onclick = ev => {
+      ev.stopPropagation();
+      bridge?.cancelModelDownload(btn.dataset.dlCancel);
+    };
+  });
+  document.querySelectorAll("#model-list button[data-del-ask]").forEach(btn => {
+    btn.onclick = ev => {
+      ev.stopPropagation();
+      pendingModelDel = btn.dataset.delAsk;
+      renderAll();
+      setTimeout(() => { if (pendingModelDel === btn.dataset.delAsk) { pendingModelDel = null; renderAll(); } }, 3500);
+    };
+  });
+  document.querySelectorAll("#model-list button[data-del-model]").forEach(btn => {
+    btn.onclick = ev => {
+      ev.stopPropagation();
+      pendingModelDel = null;
+      bridge?.deleteModel(btn.dataset.delModel);
     };
   });
 
@@ -1968,6 +3032,304 @@ function renderAll() {
   renderPolishRules();
   renderPolishPreview();
   renderHistory();
+  renderTranscribePage();
+  syncOnboardingOverlay();
+}
+
+let obStep = 0;
+let obManuallyOpened = false;
+
+function syncOnboardingOverlay() {
+  const ov = document.getElementById("onboarding-overlay");
+  if (!ov) return;
+  const shouldShow = obManuallyOpened || (state.settings.onboarding_done === false && Array.isArray(state.models) && state.models.length > 0);
+  ov.classList.toggle("show", shouldShow);
+  if (!shouldShow) return;
+
+  document.getElementById("ob-title").textContent = t(`ob_t${obStep}`);
+  document.getElementById("ob-sub").textContent = t(`ob_s${obStep}`);
+  ov.querySelectorAll(".ob-step").forEach(el => el.classList.toggle("active", Number(el.dataset.step) === obStep));
+  ov.querySelectorAll(".ob-dot").forEach((el, i) => el.classList.toggle("active", i === obStep));
+  document.getElementById("ob-btn-back").style.visibility = obStep === 0 ? "hidden" : "visible";
+  document.getElementById("ob-btn-next").textContent = obStep === 3 ? t("ob_finish") : t("ob_next");
+
+  ov.querySelectorAll("#ob-lang-seg button").forEach(b => {
+    b.classList.toggle("active", b.dataset.val === state.settings.ui_lang);
+    b.onclick = () => { sendPatch({ ui_lang: b.dataset.val }); renderAll(); };
+  });
+  ov.querySelectorAll("#ob-mode-cards .ob-choice").forEach(c => {
+    c.classList.toggle("active", c.dataset.mode === (state.settings.ui_mode || "simple"));
+    c.onclick = () => { sendPatch({ ui_mode: c.dataset.mode }); renderAll(); };
+  });
+
+  const speechBox = document.getElementById("ob-speech-list");
+  const speechSearch = document.getElementById("ob-speech-search");
+  const speechToolbar = document.getElementById("ob-speech-toolbar");
+  const speechCount = document.getElementById("ob-speech-count");
+  const speechRefresh = document.getElementById("ob-btn-refresh-models");
+  const isAdv = (state.settings.ui_mode || "simple") === "advanced";
+  if (speechToolbar) speechToolbar.style.display = isAdv ? "flex" : "none";
+  if (speechRefresh) {
+    speechRefresh.onclick = () => {
+      toast(t("catalog_syncing"));
+      bridge?.refreshCatalog();
+    };
+  }
+  if (speechSearch) {
+    speechSearch.style.display = isAdv ? "block" : "none";
+    speechSearch.placeholder = t("history_search");
+    speechSearch.oninput = () => syncOnboardingOverlay();
+  }
+  if (speechBox) {
+    const q = normFa((speechSearch && isAdv ? speechSearch.value : "") || "").trim();
+    const list = (state.models || []).filter(m => {
+      if (!q) return true;
+      return normFa(`${m.label} ${m.file} ${(m.langs || []).join(" ")}`).includes(q);
+    });
+    if (speechCount) {
+      const total = (state.models || []).length;
+      speechCount.textContent = q ? `${list.length} / ${total}` : `${total}`;
+    }
+    speechBox.innerHTML = list.map(m => {
+      const exists = !!m.exists;
+      const active = state.settings.model_file === m.file;
+      const defLang = m.default_lang || ((m.langs && m.langs[0]) || "fa");
+      const sz = m.size_mb > 0 ? `<bdi dir="ltr">${m.size_mb} MB</bdi>` : "";
+      const advMeta = isAdv
+        ? `<div class="history-meta" style="margin-top:4px"><span class="meta-chip" dir="ltr">${esc(m.file)}</span>${(m.langs || []).map(c => `<span class="meta-chip">${esc(c.toUpperCase())}</span>`).join(" ")}</div>`
+        : "";
+      return `<button type="button" class="ob-choice ${active ? "active" : ""}" data-mf="${esc(m.file)}" data-lg="${esc(defLang)}">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%">
+          <strong>${esc(m.label)}</strong>
+          <span style="white-space:nowrap;font-weight:600">${sz}</span>
+        </div>
+        <span>${exists ? t("ob_installed") : t("ob_will_dl")}</span>
+        ${advMeta}
+      </button>`;
+    }).join("");
+    speechBox.querySelectorAll(".ob-choice").forEach(btn => {
+      btn.onclick = () => { sendPatch({ model_file: btn.dataset.mf, lang: btn.dataset.lg }); renderAll(); };
+    });
+  }
+
+  const sg = document.getElementById("ob-style-grid");
+  if (sg) {
+    sg.innerHTML = STYLES.map(st => {
+      const active = state.settings.pill_style === st.id;
+      const ind = st.orb ? `<span class="morb"></span>` : `<span class="mwave"><i></i><i></i><i></i><i></i></span>`;
+      return `<button type="button" class="cap-card ${active ? "active" : ""}" data-style="${st.id}" style="padding:5px 5px 8px">
+        <div class="cap-preview ${st.light ? "day" : ""}" style="height:52px"><div class="cap-pill mp-${st.id}" style="height:26px">${ind}<span class="mline"></span></div></div>
+        <span class="cap-name" style="font-size:11px" dir="ltr">${st.name}</span>
+      </button>`;
+    }).join("");
+    sg.querySelectorAll(".cap-card").forEach(c => {
+      c.onclick = () => { sendPatch({ pill_style: c.dataset.style }); bridge?.previewPill(); renderAll(); };
+    });
+  }
+
+  ov.querySelectorAll("#ob-pos-grid .pos-tile").forEach(tile => {
+    tile.classList.toggle("active", tile.dataset.pos === (state.settings.pill_position || "bottom-center"));
+    tile.onclick = () => { sendPatch({ pill_position: tile.dataset.pos, pill_x: null, pill_y: null }); renderAll(); };
+  });
+
+  const hk = document.getElementById("ob-hotkey-chips");
+  if (hk) hk.innerHTML = keycaps(state.settings.hotkey);
+}
+
+document.getElementById("ob-btn-back").onclick = () => { if (obStep > 0) { obStep -= 1; syncOnboardingOverlay(); } };
+document.getElementById("ob-btn-next").onclick = () => {
+  if (obStep < 3) {
+    obStep += 1;
+    syncOnboardingOverlay();
+  } else {
+    obManuallyOpened = false;
+    const chosen = (state.models || []).find(m => m.file === state.settings.model_file);
+    sendPatch({ onboarding_done: true });
+    if (chosen && !chosen.exists) bridge?.downloadModel(chosen.file);
+    renderAll();
+  }
+};
+document.querySelectorAll("#seg-ui-mode button").forEach(b => b.onclick = () => {
+  sendPatch({ ui_mode: b.dataset.val });
+  renderAll();
+});
+document.getElementById("btn-open-wizard").onclick = () => {
+  obStep = 0;
+  obManuallyOpened = true;
+  syncOnboardingOverlay();
+};
+
+let _trLastModelsSig = "";
+let _trLastViewerSig = "";
+
+function fmtMMSS(sec) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  return h > 0
+    ? `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`
+    : `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+}
+
+function renderTranscribePage() {
+  const ffMissing = state.ffmpeg_available === false;
+  const ffBar = document.getElementById("tr-ffmpeg-bar");
+  if (ffBar) ffBar.classList.toggle("show", ffMissing);
+  document.querySelectorAll("#tr-format-chips [data-ff]").forEach(el => {
+    el.classList.toggle("tr-chip-dim", ffMissing);
+  });
+  const vs = document.getElementById("tr-viewer-search");
+  if (vs) vs.placeholder = t("history_search");
+
+  const avail = (state.models || []).filter(m => m.exists);
+  const ddWrap = document.getElementById("tr-model-dd");
+  const ddBtnTxt = document.getElementById("tr-model-btn-text");
+  const ddMenu = document.getElementById("tr-model-menu");
+  const langSeg = document.getElementById("tr-lang-seg");
+  if (ddWrap && ddMenu) {
+    if (!trOpts.model_file || !avail.some(m => m.file === trOpts.model_file)) {
+      trOpts.model_file = state.settings.model_file || (avail[0] && avail[0].file) || "";
+    }
+    const list = avail.length ? avail : (state.models || []);
+    const activeM = list.find(m => m.file === trOpts.model_file);
+    const langs = (activeM && Array.isArray(activeM.langs) && activeM.langs.length) ? activeM.langs : ["fa"];
+    if (!langs.includes(trOpts.lang)) trOpts.lang = state.settings.lang && langs.includes(state.settings.lang) ? state.settings.lang : langs[0];
+    if (ddBtnTxt) ddBtnTxt.textContent = activeM ? activeM.label : (trOpts.model_file || "—");
+    const sig = JSON.stringify([list.map(m => [m.file, m.exists, m.label]), trOpts.model_file, trOpts.lang]);
+    if (sig !== _trLastModelsSig) {
+      _trLastModelsSig = sig;
+      ddMenu.innerHTML = list.map(m => {
+        const sel = m.file === trOpts.model_file;
+        const sz = m.size_mb > 0 ? ` <span class="row-sub" style="margin-inline-start:6px"><bdi dir="ltr">${m.size_mb} MB</bdi></span>` : "";
+        return `<button type="button" role="option" aria-selected="${sel}" class="dd-opt ${sel ? "selected" : ""}" data-val="${esc(m.file)}" ${m.exists ? "" : "disabled"}>
+          <span>${esc(m.label)}${sz}${m.exists ? "" : " (missing)"}</span>
+          ${sel ? CHECK_ICON : ""}
+        </button>`;
+      }).join("");
+      ddMenu.querySelectorAll(".dd-opt").forEach(opt => {
+        opt.onclick = ev => {
+          ev.stopPropagation();
+          trOpts.model_file = opt.dataset.val;
+          _closeModelDd();
+          _trLastModelsSig = "";
+          renderTranscribePage();
+        };
+      });
+      if (langSeg) {
+        langSeg.innerHTML = langs.map(c => `<button type="button" aria-pressed="${trOpts.lang === c}" data-lang="${esc(c)}" class="${trOpts.lang === c ? "active" : ""}">${esc(c.toUpperCase())}</button>`).join("");
+        langSeg.querySelectorAll("button").forEach(b => {
+          b.onclick = () => { trOpts.lang = b.dataset.lang; _trLastModelsSig = ""; renderTranscribePage(); };
+        });
+      }
+    }
+  }
+  const pSw = document.getElementById("tr-sw-polish");
+  if (pSw) {
+    pSw.classList.toggle("on", !!trOpts.apply_polish);
+    pSw.setAttribute("aria-checked", String(!!trOpts.apply_polish));
+  }
+
+  const jobs = state.file_jobs || [];
+  const qt = document.getElementById("tr-queue-title");
+  if (qt) qt.textContent = jobs.length ? `${t("tr_queue_lbl")} (${jobs.length})` : t("tr_queue_lbl");
+  const hasDone = jobs.some(j => ["done", "error", "cancelled"].includes(j.status));
+  const cdBtn = document.getElementById("btn-tr-clear-done");
+  if (cdBtn) cdBtn.style.display = hasDone ? "inline-block" : "none";
+
+  const qBox = document.getElementById("tr-queue-list");
+  if (!qBox) return;
+  if (!jobs.length) {
+    qBox.innerHTML = `<div class="empty-state"><span>${t("tr_queue_empty")}</span></div>`;
+  } else {
+    const modelLabelMap = Object.fromEntries((state.models || []).map(m => [m.file, m.label]));
+    qBox.innerHTML = jobs.map(j => {
+      const pct = Math.max(0, Math.min(100, Math.round((j.pct || 0) * 100)));
+      const stKey = `tr_st_${j.status}`;
+      const isAct = ["queued", "decoding", "running"].includes(j.status);
+      const isRetryable = ["error", "cancelled"].includes(j.status);
+      const showBar = ["decoding", "running"].includes(j.status);
+      const isSelected = j.id === trSelectedJobId;
+      const wc = j.text ? j.text.split(/\s+/).filter(Boolean).length : 0;
+      const mLabel = modelLabelMap[j.model_file] || String(j.model_file || "").replace(".tzf", "");
+      const meta = j.status === "done"
+        ? `<bdi dir="ltr">${j.size_mb} MB</bdi> · <bdi dir="ltr">${fmtMMSS(j.duration_s)}</bdi> · <bdi>${wc} ${t("tr_words_lbl")}</bdi>`
+        : `<bdi dir="ltr">${j.size_mb} MB</bdi> · <bdi>${esc(mLabel)}</bdi> · <bdi dir="ltr">${esc(String(j.lang || "").toUpperCase())}</bdi>`;
+      const errHtml = j.error ? `<div class="row-sub" style="color:var(--danger);overflow-wrap:anywhere">${esc(j.error)}</div>` : "";
+      const barHtml = showBar ? `<div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><div class="progress-fill" style="width:${pct}%"></div></div>` : "";
+      const actions = isAct
+        ? `<button type="button" class="soft-btn" data-tr-cancel="${esc(j.id)}">${t("tr_cancel_btn")}</button>`
+        : `${isRetryable ? `<button type="button" class="soft-btn" data-tr-retry="${esc(j.id)}">${t("tr_retry_btn")}</button>` : ""}
+           ${j.status === "done" ? `<button type="button" class="soft-btn" aria-pressed="${isSelected}" data-tr-view="${esc(j.id)}">${isSelected ? t("tr_viewing_btn") : t("tr_view_btn")}</button>` : ""}
+           <button type="button" class="icon-btn trash-btn" data-tr-rem="${esc(j.id)}" aria-label="${esc(t("tt_delete"))}" title="${esc(t("tt_delete"))}">${TRASH_ICON}</button>`;
+      return `<div class="tr-job ${isSelected ? "active" : ""}">
+        <div class="tr-job-top">
+          <div class="row-meta" style="flex:1;min-width:140px">
+            <span class="tr-job-name">${esc(j.name)}</span>
+            <span class="history-meta">${meta}</span>
+          </div>
+          <span class="tr-badge ${esc(j.status)}">${esc(t(stKey))}${showBar ? ` <bdi dir="ltr">${pct}%</bdi>` : ""}</span>
+          <div style="display:flex;align-items:center;gap:6px">${actions}</div>
+        </div>
+        ${barHtml}
+        ${errHtml}
+      </div>`;
+    }).join("");
+    qBox.querySelectorAll("[data-tr-cancel]").forEach(b => b.onclick = () => bridge?.cancelFileJob(b.dataset.trCancel));
+    qBox.querySelectorAll("[data-tr-retry]").forEach(b => b.onclick = () => bridge?.retryFileJob(b.dataset.trRetry));
+    qBox.querySelectorAll("[data-tr-rem]").forEach(b => b.onclick = () => {
+      if (trSelectedJobId === b.dataset.trRem) { trSelectedJobId = null; _trLastViewerSig = ""; }
+      bridge?.removeFileJob(b.dataset.trRem);
+    });
+    qBox.querySelectorAll("[data-tr-view]").forEach(b => b.onclick = () => {
+      trSelectedJobId = b.dataset.trView;
+      _trLastViewerSig = "";
+      renderTranscribePage();
+    });
+  }
+  renderTranscribeViewer();
+}
+
+function renderTranscribeViewer() {
+  const sec = document.getElementById("tr-viewer-section");
+  if (!sec) return;
+  const doneJobs = (state.file_jobs || []).filter(j => j.status === "done");
+  const job = doneJobs.find(j => j.id === trSelectedJobId) || doneJobs[doneJobs.length - 1];
+  if (!job) { sec.style.display = "none"; _trLastViewerSig = ""; return; }
+  trSelectedJobId = job.id;
+  sec.style.display = "block";
+  const q = normFa((document.getElementById("tr-viewer-search") || {}).value || "").trim();
+  const vsig = `${job.id}:${(job.text || "").length}:${q}`;
+  if (vsig === _trLastViewerSig) return;
+  _trLastViewerSig = vsig;
+
+  const wc = job.text ? job.text.split(/\s+/).filter(Boolean).length : 0;
+  document.getElementById("tr-viewer-name").textContent = job.name;
+  document.getElementById("tr-viewer-meta").innerHTML = `<bdi dir="ltr">${fmtMMSS(job.duration_s)}</bdi> · <bdi>${wc} ${t("tr_words_lbl")}</bdi>`;
+  const body = document.getElementById("tr-viewer-body");
+  if (!job.text) {
+    body.innerHTML = `<div class="empty-state"><span>${t("tr_no_speech")}</span></div>`;
+    return;
+  }
+  const allSegs = Array.isArray(job.segments) && job.segments.length ? job.segments : [{ start: 0, text: job.text }];
+  const segs = q ? allSegs.filter(sg => normFa(sg.text).includes(q)) : allSegs;
+  if (!segs.length) {
+    body.innerHTML = `<div class="empty-state"><span>${t("history_no_match")}</span></div>`;
+    return;
+  }
+  body.innerHTML = segs.map((sg, i) =>
+    `<div class="tr-seg-row">
+      <span class="tr-ts">${fmtMMSS(sg.start)}</span>
+      <span class="tr-seg-text" dir="auto">${esc(sg.text)}</span>
+      <button type="button" class="icon-btn tr-seg-copy" data-seg-idx="${i}" title="${esc(t("tt_copy"))}" aria-label="${esc(t("tt_copy"))}">${COPY_ICON}</button>
+    </div>`
+  ).join("");
+  body.querySelectorAll("[data-seg-idx]").forEach(btn => {
+    btn.onclick = () => {
+      const sg = segs[Number(btn.dataset.segIdx)];
+      if (sg) doCopy(sg.text);
+    };
+  });
 }
 
 function escapeRegex(str) {
@@ -2083,6 +3445,8 @@ function deleteRule(i) {
 }
 
 let dlProgress = {};
+let modelUpdates = {}; // model_file -> { status: "checking"|"update_available"|"latest", remote_mb }
+let pendingModelDel = null;
 
 function renderHistory() {
   const q = normFa(document.getElementById("history-search").value || "").trim();
@@ -2122,6 +3486,9 @@ window.__onDownloadProgress = raw => {
     if (d.status === "done") {
       delete dlProgress[d.model];
       toast(t("dl_done_toast"));
+    } else if (d.status === "cancelled") {
+      delete dlProgress[d.model];
+      toast(t("tr_st_cancelled"), 1800);
     } else if (d.status === "error") {
       delete dlProgress[d.model];
       toast(d.error || "Download failed", 3500);
@@ -2167,16 +3534,24 @@ function renderUpdateRow() {
   const pw = document.getElementById("update-progress-wrap");
   const pf = document.getElementById("update-progress-fill");
   if (!txt || !btn) return;
-  const ver = state.app_version || "1.1.0";
+  const ver = state.app_version || "1.2.0";
   const st = updateState.status;
+  const sDot = document.getElementById("s-upd-dot");
+  if (sDot) sDot.classList.toggle("show", st === "available");
+  const sSheetVer = document.getElementById("s-sheet-ver");
+  if (sSheetVer) sSheetVer.textContent = `v${ver}`;
+  const pctNum = (st === "updating" && updateState.total > 0)
+    ? Math.min(100, Math.round((updateState.done / updateState.total) * 100))
+    : 0;
+  btn.classList.toggle("is-progress", st === "updating" || st === "installing");
+  btn.style.setProperty("--dl-pct", st === "installing" ? "100%" : `${pctNum}%`);
   if (notesBtn) {
     notesBtn.style.display = updateState.url ? "inline-block" : "none";
   }
   if (pw && pf) {
     if (st === "updating" && updateState.total > 0) {
-      const pct = Math.min(100, Math.round((updateState.done / updateState.total) * 100));
       pw.classList.add("active");
-      pf.style.width = `${pct}%`;
+      pf.style.width = `${pctNum}%`;
     } else {
       pw.classList.remove("active");
       pf.style.width = "0%";
@@ -2192,13 +3567,14 @@ function renderUpdateRow() {
     btn.textContent = t("update_now");
     btn.disabled = false;
   } else if (st === "updating") {
-    const pct = updateState.total > 0 ? ` ${Math.min(100, Math.round((updateState.done / updateState.total) * 100))}%` : "";
-    txt.textContent = `${t("update_updating")}${pct}`;
-    btn.textContent = t("update_updating");
+    const pctStr = updateState.total > 0 ? ` ${pctNum}%` : "";
+    const mbStr = updateState.total > 0 ? ` · ${(updateState.done / 1048576).toFixed(1)}/${(updateState.total / 1048576).toFixed(1)} MB` : "";
+    txt.textContent = `${t("update_updating")}${mbStr}`;
+    btn.textContent = `${t("update_updating")}${pctStr}`;
     btn.disabled = true;
   } else if (st === "installing") {
     txt.textContent = t("update_installing");
-    btn.textContent = t("update_updating");
+    btn.textContent = "100%";
     btn.disabled = true;
   } else if (st === "latest") {
     txt.textContent = `v${ver} · ${t("update_latest")}`;
@@ -2249,20 +3625,59 @@ document.querySelectorAll("#pos-grid .pos-tile").forEach(z => z.onclick = () => 
 document.querySelectorAll("#seg-theme button").forEach(b => b.onclick = () => { sendPatch({ theme: b.dataset.val }); renderAll(); });
 document.querySelectorAll("#seg-lang button").forEach(b => b.onclick = () => { sendPatch({ ui_lang: b.dataset.val }); renderAll(); });
 document.querySelectorAll("#seg-mode button").forEach(b => b.onclick = () => { sendPatch({ recording_mode: b.dataset.val }); renderAll(); });
-document.querySelectorAll("#seg-insert-mode button").forEach(b => b.onclick = () => { sendPatch({ insert_mode: b.dataset.val }); renderAll(); });
 
-// Drop zone & export
+// Drop zone on Overview now opens the dedicated Transcribe page
 const dz = document.getElementById("drop-zone");
-dz.onclick = () => bridge?.pickMediaFile();
-dz.addEventListener("dragover", ev => { ev.preventDefault(); dz.classList.add("drag-over"); });
-dz.addEventListener("dragleave", () => dz.classList.remove("drag-over"));
-dz.addEventListener("drop", ev => { ev.preventDefault(); dz.classList.remove("drag-over"); });
+dz.onclick = () => window.__switchTab("transcribe");
+dz.onkeydown = ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); window.__switchTab("transcribe"); } };
+
+// Dedicated Transcribe page controls
+const trPicker = document.getElementById("tr-picker-card");
+const _openTrPicker = () => bridge?.pickMediaFile(trOpts.model_file, trOpts.lang, trOpts.apply_polish);
+trPicker.onclick = _openTrPicker;
+trPicker.onkeydown = ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); _openTrPicker(); } };
+document.getElementById("btn-tr-recheck-ff").onclick = () => bridge?.recheckFfmpeg();
+const _modelDdWrap = document.getElementById("tr-model-dd");
+const _modelDdBtn = document.getElementById("tr-model-btn");
+function _closeModelDd() {
+  if (_modelDdWrap) _modelDdWrap.classList.remove("open");
+  if (_modelDdBtn) _modelDdBtn.setAttribute("aria-expanded", "false");
+}
+_modelDdBtn.onclick = ev => {
+  ev.stopPropagation();
+  const willOpen = !_modelDdWrap.classList.contains("open");
+  _modelDdWrap.classList.toggle("open", willOpen);
+  _modelDdBtn.setAttribute("aria-expanded", String(willOpen));
+};
+document.addEventListener("click", ev => {
+  if (_modelDdWrap && !_modelDdWrap.contains(ev.target)) _closeModelDd();
+});
+document.addEventListener("keydown", ev => {
+  if (ev.key === "Escape") _closeModelDd();
+});
+document.getElementById("tr-sw-polish").onclick = () => { trOpts.apply_polish = !trOpts.apply_polish; renderTranscribePage(); };
+document.getElementById("btn-tr-clear-done").onclick = () => { trSelectedJobId = null; _trLastViewerSig = ""; bridge?.clearDoneFileJobs(); };
+document.getElementById("tr-viewer-search").oninput = () => { _trLastViewerSig = ""; renderTranscribeViewer(); };
+document.getElementById("btn-tr-copy").onclick = () => {
+  const job = (state.file_jobs || []).find(j => j.id === trSelectedJobId);
+  if (job && job.text) doCopy(job.text);
+};
+document.getElementById("btn-tr-copy-ts").onclick = () => {
+  const job = (state.file_jobs || []).find(j => j.id === trSelectedJobId);
+  if (!job || !job.text) return;
+  const segs = Array.isArray(job.segments) && job.segments.length ? job.segments : [{ start: 0, text: job.text }];
+  doCopy(segs.map(sg => `[${fmtMMSS(sg.start)}] ${sg.text}`).join("\n"));
+};
+document.getElementById("btn-tr-txt").onclick = () => trSelectedJobId && bridge?.exportJob(trSelectedJobId, "txt");
+document.getElementById("btn-tr-srt").onclick = () => trSelectedJobId && bridge?.exportJob(trSelectedJobId, "srt");
+document.getElementById("btn-tr-vtt").onclick = () => trSelectedJobId && bridge?.exportJob(trSelectedJobId, "vtt");
 document.getElementById("btn-export-txt").onclick = () => bridge?.exportHistory("txt", -1);
 
 document.getElementById("sw-paste").onclick = () => { sendPatch({ auto_paste: !state.settings.auto_paste }); renderAll(); };
 document.getElementById("sw-restore-clip").onclick = () => { sendPatch({ restore_clipboard: !(state.settings.restore_clipboard !== false) }); renderAll(); };
 document.getElementById("sw-sound").onclick = () => { sendPatch({ sound_cues: !state.settings.sound_cues }); renderAll(); };
 document.getElementById("btn-refresh-mics").onclick = () => { bridge?.refreshMics(); toast(t("mic_refreshed"), 1600); };
+document.getElementById("btn-refresh-catalog").onclick = () => { bridge?.refreshCatalog(); toast(t("catalog_syncing"), 2000); };
 document.getElementById("btn-view-all-history").onclick = () => window.__switchTab("history");
 document.getElementById("btn-start-dictation").onclick = () => bridge?.startDictation();
 document.getElementById("btn-aside-status").onclick = () => window.__switchTab("dictation");
@@ -2304,7 +3719,248 @@ document.getElementById("btn-check-update").onclick = () => {
     bridge?.checkUpdate();
   }
 };
+function relativeTime(ts) {
+  if (!ts) return "";
+  const d = new Date(String(ts).replace(" ", "T"));
+  if (Number.isNaN(d.getTime())) return ts;
+  const diffMin = Math.floor((Date.now() - d.getTime()) / 60000);
+  if (diffMin < 1) return t("s_now");
+  if (diffMin < 60) return `${diffMin} ${t("s_min_ago")}`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr} ${t("s_hr_ago")}`;
+  if (diffHr < 48) return t("s_yesterday");
+  return String(ts).slice(0, 10);
+}
+
+function renderSimpleStudio() {
+  const s = state.settings;
+  const sDot = document.getElementById("s-ready-dot");
+  if (sDot) {
+    sDot.className = "s-ready-dot" + (state.engine_state !== "ready" ? ` ${state.engine_state}` : "");
+  }
+  const sLbl = document.getElementById("s-ready-label");
+  if (sLbl) {
+    sLbl.textContent = state.engine_state === "ready" ? t("s_ready")
+      : state.engine_state === "no_model" ? t("status_no_model")
+      : t("status_loading");
+  }
+  const sHk = document.getElementById("s-hotkey");
+  if (sHk) sHk.innerHTML = keycaps(s.hotkey);
+  const sSheetHk = document.getElementById("s-sheet-hk");
+  if (sSheetHk) sSheetHk.innerHTML = keycaps(s.hotkey);
+
+  const curMic = (state.mics || []).find(m => m.id === s.mic_device) || (state.mics || [])[0];
+  const sMicName = document.getElementById("s-mic-name");
+  if (sMicName) sMicName.textContent = curMic ? curMic.name : "—";
+
+  const activePage = (document.querySelector(".page.active")?.id || "page-overview").replace("page-", "");
+  document.querySelectorAll("#s-nav-seg button").forEach(b => {
+    b.classList.toggle("active", b.dataset.spage === activePage);
+  });
+
+  const sUpdTxt = document.getElementById("s-update-text");
+  const sUpdBtn = document.getElementById("btn-s-update");
+  const advTxt = document.getElementById("update-status-text");
+  const advBtn = document.getElementById("btn-check-update");
+  if (sUpdTxt && advTxt) sUpdTxt.textContent = advTxt.textContent;
+  if (sUpdBtn && advBtn) {
+    sUpdBtn.textContent = advBtn.textContent;
+    sUpdBtn.disabled = advBtn.disabled;
+  }
+
+  // Language picker: pills when <= 3 models, sleek custom dropdown when 4+
+  const lp = document.getElementById("s-lang-pills");
+  if (lp) {
+    const installed = (state.models || []).filter(m => m.exists);
+    const pool = installed.length ? installed : (state.models || []).slice(0, 3);
+    const dlIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
+    if (pool.length <= 3) {
+      lp.innerHTML = pool.map(m => {
+        const cleanName = String(m.label || "").replace(/\s*\([^)]*\)\s*$/, "").trim() || m.file;
+        const active = s.model_file === m.file;
+        const defLang = m.default_lang || ((m.langs && m.langs[0]) || "fa");
+        return `<button type="button" class="ov-lang-chip ${active ? "active" : ""}" data-mf="${esc(m.file)}" data-lg="${esc(defLang)}">${esc(cleanName)}${m.exists ? "" : dlIcon}</button>`;
+      }).join("");
+      lp.querySelectorAll(".ov-lang-chip").forEach(chip => {
+        chip.onclick = () => {
+          const mf = chip.dataset.mf;
+          sendPatch({ model_file: mf, lang: chip.dataset.lg });
+          const found = (state.models || []).find(x => x.file === mf);
+          if (found && !found.exists) bridge?.downloadModel(mf);
+          renderAll();
+        };
+      });
+    } else {
+      const cur = pool.find(m => m.file === s.model_file) || pool[0];
+      const curName = String(cur.label || "").replace(/\s*\([^)]*\)\s*$/, "").trim() || cur.file;
+      lp.innerHTML = `<div class="dd-wrap" id="s-lang-dd" style="min-width:220px;text-align:start">
+        <button type="button" class="dd-trigger" id="s-lang-dd-btn" aria-haspopup="listbox" aria-expanded="false">
+          <span>${esc(curName)}</span>
+          <svg class="dd-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="dd-menu" id="s-lang-dd-menu" role="listbox" style="max-height:240px;overflow-y:auto">
+          ${pool.map(m => {
+            const name = String(m.label || "").replace(/\s*\([^)]*\)\s*$/, "").trim() || m.file;
+            const defLang = m.default_lang || ((m.langs && m.langs[0]) || "fa");
+            return `<button type="button" class="dd-opt ${s.model_file === m.file ? "active" : ""}" data-mf="${esc(m.file)}" data-lg="${esc(defLang)}">${esc(name)}</button>`;
+          }).join("")}
+        </div>
+      </div>`;
+      const ddWrap = document.getElementById("s-lang-dd");
+      const ddBtn = document.getElementById("s-lang-dd-btn");
+      if (ddBtn && ddWrap) {
+        ddBtn.onclick = ev => {
+          ev.stopPropagation();
+          const open = ddWrap.classList.toggle("open");
+          ddBtn.setAttribute("aria-expanded", String(open));
+        };
+      }
+      lp.querySelectorAll(".dd-opt").forEach(opt => {
+        opt.onclick = () => {
+          const mf = opt.dataset.mf;
+          sendPatch({ model_file: mf, lang: opt.dataset.lg });
+          const found = (state.models || []).find(x => x.file === mf);
+          if (found && !found.exists) bridge?.downloadModel(mf);
+          renderAll();
+        };
+      });
+    }
+  }
+
+  // Clean borderless recent transcripts (max 3)
+  const rl = document.getElementById("s-recent-list");
+  if (rl) {
+    const items = (state.history || []).slice(0, 3);
+    if (!items.length) {
+      rl.innerHTML = `<div class="s-recent-empty">${esc(t("history_empty"))}</div>`;
+    } else {
+      rl.innerHTML = items.map((it, i) => `
+        <div class="s-recent-row">
+          <div class="s-recent-body">
+            <span class="s-recent-txt" dir="auto">${esc(it.text)}</span>
+            <span class="s-recent-time">${esc(relativeTime(it.timestamp))}</span>
+          </div>
+          <button type="button" class="icon-btn" data-scopy-idx="${i}" title="${esc(t("tt_copy"))}">${COPY_ICON}</button>
+        </div>`).join("");
+      rl.querySelectorAll("[data-scopy-idx]").forEach(btn => {
+        btn.onclick = () => {
+          const entry = (state.history || [])[Number(btn.dataset.scopyIdx)];
+          if (!entry) return;
+          doCopy(entry.text);
+          btn.innerHTML = CHECK_ICON;
+          setTimeout(() => { btn.innerHTML = COPY_ICON; }, 1100);
+        };
+      });
+    }
+  }
+
+  // Settings sheet sync
+  document.querySelectorAll("#s-seg-theme button").forEach(b => {
+    b.classList.toggle("active", b.dataset.val === s.theme);
+    b.onclick = () => { sendPatch({ theme: b.dataset.val }); renderAll(); };
+  });
+  document.querySelectorAll("#s-seg-lang button").forEach(b => {
+    b.classList.toggle("active", b.dataset.val === s.ui_lang);
+    b.onclick = () => { sendPatch({ ui_lang: b.dataset.val }); renderAll(); };
+  });
+  const ssg = document.getElementById("s-style-grid");
+  if (ssg) {
+    ssg.innerHTML = STYLES.map(st => {
+      const active = s.pill_style === st.id;
+      const ind = st.orb ? `<span class="morb"></span>` : `<span class="mwave"><i></i><i></i><i></i><i></i></span>`;
+      return `<button type="button" class="cap-card ${active ? "active" : ""}" data-style="${st.id}" style="padding:4px 4px 6px">
+        <div class="cap-preview ${st.light ? "day" : ""}" style="height:40px"><div class="cap-pill mp-${st.id}" style="height:22px">${ind}<span class="mline"></span></div></div>
+        <span class="cap-name" style="font-size:10px" dir="ltr">${st.name}</span>
+      </button>`;
+    }).join("");
+    ssg.querySelectorAll(".cap-card").forEach(c => {
+      c.onclick = () => { sendPatch({ pill_style: c.dataset.style }); bridge?.previewPill(); renderAll(); };
+    });
+  }
+}
+
+const _sSheet = document.getElementById("s-settings-backdrop");
+const _closeSSheet = () => _sSheet?.classList.remove("show");
+document.getElementById("btn-s-settings")?.addEventListener("click", () => { renderSimpleStudio(); _sSheet?.classList.add("show"); });
+document.getElementById("btn-s-settings-close")?.addEventListener("click", _closeSSheet);
+_sSheet?.addEventListener("click", ev => { if (ev.target === _sSheet) _closeSSheet(); });
+document.getElementById("btn-s-mic")?.addEventListener("click", () => bridge?.startDictation());
+document.getElementById("btn-s-preview")?.addEventListener("click", () => bridge?.previewPill());
+document.getElementById("btn-s-mic-chip")?.addEventListener("click", () => document.querySelector('.nav-btn[data-page="dictation"]')?.click());
+document.getElementById("btn-s-view-all")?.addEventListener("click", () => { document.querySelector('.nav-btn[data-page="history"]')?.click(); renderSimpleStudio(); });
+document.getElementById("btn-s-open-dict")?.addEventListener("click", () => { _closeSSheet(); document.querySelector('.nav-btn[data-page="dictation"]')?.click(); });
+document.getElementById("btn-s-open-app")?.addEventListener("click", () => { _closeSSheet(); document.querySelector('.nav-btn[data-page="appearance"]')?.click(); });
+document.getElementById("btn-s-update")?.addEventListener("click", () => { document.getElementById("btn-check-update")?.click(); setTimeout(renderSimpleStudio, 60); });
+document.getElementById("btn-s-wizard")?.addEventListener("click", () => { _closeSSheet(); document.getElementById("btn-open-wizard")?.click(); });
+document.getElementById("btn-s-reset-data")?.addEventListener("click", () => {
+  const b = document.getElementById("btn-s-reset-data");
+  const mainBtn = document.getElementById("btn-reset-data");
+  if (!b || !mainBtn) return;
+  mainBtn.click();
+  if (mainBtn.classList.contains("confirming")) {
+    b.classList.add("confirming");
+    b.textContent = t("reset_data_confirm");
+    setTimeout(() => { b.classList.remove("confirming"); b.textContent = t("btn_reset_data"); }, 3000);
+  } else {
+    b.classList.remove("confirming");
+    b.textContent = t("btn_reset_data");
+    _closeSSheet();
+  }
+});
+document.getElementById("btn-s-adv")?.addEventListener("click", () => { sendPatch({ ui_mode: "advanced" }); renderAll(); });
+document.getElementById("btn-s-sheet-adv")?.addEventListener("click", () => { _closeSSheet(); sendPatch({ ui_mode: "advanced" }); renderAll(); });
+document.querySelectorAll("#s-nav-seg button").forEach(b => {
+  b.addEventListener("click", () => {
+    document.querySelector(`.nav-btn[data-page="${b.dataset.spage}"]`)?.click();
+    renderSimpleStudio();
+  });
+});
+const _sDrop = document.getElementById("s-drop-strip");
+if (_sDrop) {
+  _sDrop.onclick = () => {
+    document.querySelector('.nav-btn[data-page="transcribe"]')?.click();
+    renderSimpleStudio();
+    bridge?.pickMediaFile(state.settings.model_file, state.settings.lang, !!state.settings.polish_enabled);
+  };
+  _sDrop.addEventListener("dragover", ev => { ev.preventDefault(); _sDrop.classList.add("drag-over"); });
+  _sDrop.addEventListener("dragleave", () => _sDrop.classList.remove("drag-over"));
+  _sDrop.addEventListener("drop", ev => {
+    ev.preventDefault();
+    _sDrop.classList.remove("drag-over");
+    const f = ev.dataTransfer?.files?.[0];
+    if (f && f.path) bridge?.transcribeFilePath(f.path);
+    else _sDrop.click();
+  });
+}
+
 document.getElementById("btn-reset-pos").onclick = () => { sendPatch({ pill_position: "bottom-center", pill_x: null, pill_y: null }); moveFlyingPill(); };
+const _resetDataBtn = document.getElementById("btn-reset-data");
+let _resetDataTimer = null;
+if (_resetDataBtn) {
+  _resetDataBtn.onclick = () => {
+    if (!_resetDataBtn.classList.contains("confirming")) {
+      _resetDataBtn.classList.add("confirming");
+      _resetDataBtn.textContent = t("reset_data_confirm");
+      clearTimeout(_resetDataTimer);
+      _resetDataTimer = setTimeout(() => {
+        _resetDataBtn.classList.remove("confirming");
+        _resetDataBtn.textContent = t("btn_reset_data");
+      }, 3000);
+      return;
+    }
+    clearTimeout(_resetDataTimer);
+    _resetDataBtn.classList.remove("confirming");
+    _resetDataBtn.textContent = t("btn_reset_data");
+    obStep = 0;
+    obManuallyOpened = false;
+    state.settings.onboarding_done = false;
+    state.history = [];
+    document.querySelector('.nav-btn[data-page="overview"]')?.click();
+    bridge?.resetData();
+    syncOnboardingOverlay();
+    toast(t("reset_data_done"));
+  };
+}
 const _clrBtn = document.getElementById("btn-clear-history");
 let _clrTimer = null;
 _clrBtn.onclick = () => {
@@ -2396,10 +4052,21 @@ bridge = {
   deleteHistoryItem: (index, id = "") => _post("deleteHistoryItem", { index, id }),
   exportHistory: (fmt, index, id = "") => _post("exportHistory", { fmt, index, id }),
   downloadModel: model_file => _post("downloadModel", { model_file }),
-  pickMediaFile: () => _post("pickMediaFile"),
+  checkModelUpdate: model_file => _post("checkModelUpdate", { model_file }),
+  cancelModelDownload: model_file => _post("cancelModelDownload", { model_file }),
+  deleteModel: model_file => _post("deleteModel", { model_file }),
+  refreshCatalog: () => _post("refreshCatalog"),
+  pickMediaFile: (model_file = "", lang = "", apply_polish = false) => _post("pickMediaFile", { model_file, lang, apply_polish }),
+  cancelFileJob: id => _post("cancelFileJob", { id }),
+  removeFileJob: id => _post("removeFileJob", { id }),
+  retryFileJob: id => _post("retryFileJob", { id }),
+  recheckFfmpeg: () => _post("recheckFfmpeg"),
+  clearDoneFileJobs: () => _post("clearDoneFileJobs"),
+  exportJob: (id, fmt) => _post("exportJob", { id, fmt }),
   transcribeFilePath: path => _post("transcribeFilePath", { path }),
   checkUpdate: () => _post("checkUpdate"),
   applyUpdate: () => _post("applyUpdate"),
+  resetData: () => _post("resetData"),
   refreshMics: () => _post("refreshMics"),
   openUrl: url => _post("openUrl", { url }),
 };
@@ -2412,7 +4079,22 @@ if (location.protocol.startsWith("http")) {
       const m = JSON.parse(ev.data);
       if (m.cmd === "state") { state = m.data; renderAll(); }
       else if (m.cmd === "downloadProgress") window.__onDownloadProgress(JSON.stringify(m.data));
+      else if (m.cmd === "modelUpdateStatus") {
+        const d = m.data || {};
+        if (d.status === "update_available") {
+          modelUpdates[d.model] = d;
+          toast(`${t("update_available")} (${d.remote_mb} MB)`, 3000);
+        } else if (d.status === "latest") {
+          delete modelUpdates[d.model];
+          toast(t("update_latest"), 2000);
+        } else {
+          delete modelUpdates[d.model];
+          toast(t("update_error"), 2800);
+        }
+        renderAll();
+      }
       else if (m.cmd === "fileProgress") window.__onFileProgress(JSON.stringify(m.data));
+      else if (m.cmd === "fileJobs") { state.file_jobs = m.data || []; renderTranscribePage(); }
       else if (m.cmd === "updateStatus") window.__onUpdateStatus(JSON.stringify(m.data));
       else if (m.cmd === "toast") window.__toast(m.message);
       else if (m.cmd === "switchTab") window.__switchTab(m.name);
