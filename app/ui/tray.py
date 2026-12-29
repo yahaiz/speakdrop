@@ -2,60 +2,48 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from PySide6.QtCore import QRectF, Qt, Signal
-from PySide6.QtGui import QAction, QActionGroup, QColor, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtGui import QAction, QActionGroup, QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
-from app.config import AVAILABLE_MODELS, Settings, model_exists
+from app.config import AVAILABLE_MODELS, ROOT_DIR, Settings, model_exists
 from app.i18n import UI_LANGUAGES, tr
 
 
 def build_tray_icon(state: str = "ready") -> QIcon:
-    """Draw a crisp 64x64 rounded badge icon with a waveform mark and status dot."""
+    """Use the real SpeakDrop logo with a tiny corner status indicator."""
     size = 64
     pm = QPixmap(size, size)
     pm.fill(Qt.GlobalColor.transparent)
 
     painter = QPainter(pm)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
 
-    # Dark rounded tile
-    painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QColor(20, 24, 32))
-    painter.drawRoundedRect(QRectF(4, 4, 56, 56), 16, 16)
-
-    # Subtle inner border
-    painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(QColor(255, 255, 255, 36), 2))
-    painter.drawRoundedRect(QRectF(5, 5, 54, 54), 15, 15)
-
-    # Accent color by state
-    if state == "listening":
-        accent = QColor(45, 212, 191)
-    elif state == "loading":
-        accent = QColor(251, 191, 36)
-    elif state == "error":
-        accent = QColor(248, 113, 113)
+    logo_path = ROOT_DIR / "docs" / "assets" / "speakdrop-logo.png"
+    if logo_path.exists():
+        src = QPixmap(str(logo_path))
+        painter.drawPixmap(QRectF(2, 2, 60, 60), src, QRectF(src.rect()))
     else:
-        accent = QColor(226, 232, 240)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor("#283593"))
+        painter.drawEllipse(QRectF(4, 4, 56, 56))
 
-    # 3 crisp waveform bars
-    painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(accent)
-    for x, h in ((18, 16), (29, 30), (40, 20)):
-        painter.drawRoundedRect(QRectF(x, 32 - h / 2, 6, h), 3, 3)
-
-    # Corner status dot
-    dot_color = {
-        "ready": QColor(45, 212, 191),
-        "listening": QColor(34, 211, 238),
-        "loading": QColor(251, 191, 36),
-        "error": QColor(248, 113, 113),
-    }.get(state, QColor(45, 212, 191))
-    painter.setBrush(QColor(20, 24, 32))
-    painter.drawEllipse(QRectF(43, 43, 17, 17))
-    painter.setBrush(dot_color)
-    painter.drawEllipse(QRectF(46, 46, 11, 11))
+    # Subtle status dot for listening/loading/error
+    if state != "ready":
+        dot_color = {
+            "listening": QColor("#10B981"),
+            "refining": QColor("#6366F1"),
+            "loading": QColor("#F59E0B"),
+            "error": QColor("#EF4444"),
+        }.get(state, QColor("#10B981"))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255))
+        painter.drawEllipse(QRectF(42, 42, 20, 20))
+        painter.setBrush(dot_color)
+        painter.drawEllipse(QRectF(45, 45, 14, 14))
 
     painter.end()
     return QIcon(pm)
@@ -88,7 +76,7 @@ class TrayController(QSystemTrayIcon):
             "listening": tr(lang, "tray_listening"),
             "refining": tr(lang, "tray_refining"),
         }.get(state, tr(lang, "tray_ready"))
-        tip = f"TinyASR Desktop — {status_label}"
+        tip = f"SpeakDrop — {status_label}"
         if tooltip_detail:
             tip += f" ({tooltip_detail})"
         self.setToolTip(tip)

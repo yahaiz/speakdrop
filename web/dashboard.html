@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>TinyASR Desktop</title>
+<title>SpeakDrop</title>
 <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Vazirmatn:wght@400;500;600;700&display=swap');
@@ -20,10 +20,10 @@
     --muted: #71717a;
     --nav-active-bg: #ffffff;
     --nav-active-shadow: 0 1px 3px rgba(0,0,0,0.06);
-    --accent: #0f766e;
-    --accent-hover: #0d9488;
+    --accent: #283593;
+    --accent-hover: #303f9f;
     --accent-fg: #ffffff;
-    --accent-soft: rgba(15, 118, 110, 0.10);
+    --accent-soft: rgba(40, 53, 147, 0.09);
     --kbd-bg: #f4f4f5;
     --kbd-border: #e4e4e7;
     --switch-off: rgba(0, 0, 0, 0.14);
@@ -44,10 +44,10 @@
     --muted: #8b8b96;
     --nav-active-bg: rgba(255, 255, 255, 0.09);
     --nav-active-shadow: none;
-    --accent: #2dd4bf;
-    --accent-hover: #5eead4;
-    --accent-fg: #05201d;
-    --accent-soft: rgba(45, 212, 191, 0.12);
+    --accent: #7c8cf8;
+    --accent-hover: #98a5fa;
+    --accent-fg: #0b1024;
+    --accent-soft: rgba(124, 140, 248, 0.14);
     --kbd-bg: rgba(255, 255, 255, 0.07);
     --kbd-border: rgba(255, 255, 255, 0.12);
     --switch-off: rgba(255, 255, 255, 0.16);
@@ -752,10 +752,8 @@
   <div class="layout">
     <aside>
       <div class="brand">
-        <div class="brand-mark">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="6" y1="10" x2="6" y2="14"/><line x1="12" y1="5" x2="12" y2="19"/><line x1="18" y1="9" x2="18" y2="15"/></svg>
-        </div>
-        <span class="brand-name">TinyASR</span>
+        <img src="speakdrop-logo.png" alt="SpeakDrop" style="width:30px;height:30px;border-radius:50%;flex-shrink:0;object-fit:contain" />
+        <span class="brand-name">SpeakDrop</span>
       </div>
 
       <button class="nav-btn active" data-page="overview">

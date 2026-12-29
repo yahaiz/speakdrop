@@ -34,7 +34,7 @@ from app.ui.theme import detect_windows_dark
 from app.ui.tray import build_tray_icon
 
 STARTUP_REG_PATH = r"Software\Microsoft\Windows\CurrentVersion\Run"
-STARTUP_APP_NAME = "TinyASRDesktop"
+STARTUP_APP_NAME = "SpeakDrop"
 
 
 def _set_windows_startup(enabled: bool) -> None:
@@ -146,7 +146,7 @@ class WebDashboardWindow(QWebEngineView):
         self._settings = copy.deepcopy(settings)
         self._engine_state = engine_state
         self.setAcceptDrops(True)
-        self.setWindowTitle("TinyASR Desktop")
+        self.setWindowTitle("SpeakDrop")
         self.setWindowIcon(build_tray_icon("ready"))
         self.setMinimumSize(860, 580)
         self.resize(980, 660)
