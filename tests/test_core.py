@@ -124,6 +124,37 @@ class TestMotionEngine(unittest.TestCase):
                 s.step(dt, 220.0, 24.0)
             self.assertAlmostEqual(s.value, 100.0, delta=0.8)
 
+    def test_all_pill_motions_present_and_valid(self) -> None:
+        from app.ui.theme import PILL_MOTIONS, PILL_MOTION_ORDER, resolve_pill_motion
+
+        self.assertEqual(Settings().pill_motion, "bloom")
+        self.assertEqual(PILL_MOTION_ORDER, ["bloom", "aurora", "eq", "prism", "morph"])
+        for mid in PILL_MOTION_ORDER:
+            self.assertIn(mid, PILL_MOTIONS)
+            self.assertEqual(resolve_pill_motion(mid), mid)
+            self.assertGreater(float(PILL_MOTIONS[mid]["k"]), 0.0)
+        self.assertEqual(resolve_pill_motion("unknown"), "bloom")
+
+    def test_all_pill_transitions_present_and_valid(self) -> None:
+        from app.ui.theme import (
+            PILL_TRANSITIONS,
+            PILL_TRANSITION_ORDER,
+            resolve_pill_transition,
+        )
+
+        self.assertEqual(Settings().pill_transition, "droplet")
+        self.assertFalse(Settings().pill_edge_attach)
+        self.assertTrue(Settings().pill_respect_taskbar)
+        self.assertEqual(
+            PILL_TRANSITION_ORDER,
+            ["silk", "droplet", "shutter", "carry", "focus"],
+        )
+        for tid in PILL_TRANSITION_ORDER:
+            self.assertIn(tid, PILL_TRANSITIONS)
+            self.assertEqual(resolve_pill_transition(tid), tid)
+            self.assertGreater(float(PILL_TRANSITIONS[tid]["col_rate"]), 0.0)
+        self.assertEqual(resolve_pill_transition("nope"), "droplet")
+
 
 class TestSoundEngine(unittest.TestCase):
     def test_all_packs_generate_valid_stereo_wav(self) -> None:

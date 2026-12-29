@@ -42,6 +42,7 @@ from app.i18n import is_rtl, tr
 from app.injector import inject_text
 from app.model_catalog import ModelCatalogSync, cache_is_stale, check_model_has_update, get_merged_models
 from app.server import LocalAssetServer
+from app.translator import TranslateDownloader, delete_lang_pack, is_pair_ready
 from app.ui.pill import FloatingPill
 from app.ui.tray import TrayController
 from app.ui.web_dashboard import WebDashboardWindow
@@ -74,6 +75,8 @@ class DictationController(QObject):
 
         self._engine = TinyASRWasmEngine(self._server, self)
         self._downloader = ModelDownloader(models_dir=MODELS_DIR, parent=self)
+        self._tr_downloader = TranslateDownloader(models_dir=MODELS_DIR, parent=self)
+        self._pending_dict_translate: dict[str, str] | None = None
         self._catalog = ModelCatalogSync(parent=self)
         self._updater = AppUpdater(parent=self)
         self._mic = MicRecorder(self)
@@ -116,7 +119,15 @@ class DictationController(QObject):
         self._engine.final_text.connect(self._on_final_text)
         self._engine.file_progress.connect(self._on_file_progress)
         self._engine.file_done.connect(self._on_file_done)
+        self._engine.tr_partial.connect(self._on_tr_partial)
+        self._engine.tr_done.connect(self._on_tr_done)
+        self._engine.tr_error.connect(self._on_tr_error)
         self._engine.error.connect(self._on_engine_error)
+
+        self._tr_downloader.progress.connect(self._on_tr_dl_progress)
+        self._tr_downloader.finished.connect(self._on_tr_dl_finished)
+        self._tr_downloader.cancelled.connect(self._on_tr_dl_cancelled)
+        self._tr_downloader.failed.connect(self._on_tr_dl_failed)
 
         self._downloader.progress.connect(self._on_dl_progress)
         self._downloader.finished.connect(self._on_dl_finished)
@@ -162,6 +173,10 @@ class DictationController(QObject):
             rtl=is_rtl(self._settings.ui_lang),
             position_mode=self._settings.pill_position,
             custom_pos=custom_pos,
+            motion_mode=self._settings.pill_motion,
+            transition_mode=self._settings.pill_transition,
+            edge_attach=self._settings.pill_edge_attach,
+            respect_taskbar=self._settings.pill_respect_taskbar,
         )
         self._tray.update_settings(self._settings)
 
@@ -313,6 +328,34 @@ class DictationController(QObject):
             self._pill.show_state("cancelled", tr(lang, "pill_empty"), auto_hide_ms=900)
             return
 
+        # Optional local dictation translation (e.g., speak Persian -> type English)
+        if (
+            self._settings.translate_dictation
+            and self._settings.translate_src != self._settings.translate_tgt
+            and is_pair_ready(self._settings.translate_src, self._settings.translate_tgt)
+        ):
+            req_id = f"dict:{uuid.uuid4().hex[:8]}"
+            self._pending_dict_translate = {"id": req_id, "orig": final}
+            badge = f"{self._settings.translate_src.upper()} → {self._settings.translate_tgt.upper()}"
+            self._pill.show_state(
+                "translating",
+                tr(lang, "pill_translating"),
+                auto_hide_ms=0,
+                route_badge=badge,
+            )
+            self._engine.translate_text(
+                req_id,
+                final,
+                self._settings.translate_src,
+                self._settings.translate_tgt,
+                self._settings.translate_formality,
+            )
+            return
+
+        self._deliver_dictation_text(final)
+
+    def _deliver_dictation_text(self, final: str) -> None:
+        lang = self._settings.ui_lang
         result = inject_text(
             final,
             auto_paste=self._settings.auto_paste,
@@ -365,7 +408,7 @@ class DictationController(QObject):
                 engine_state=self._state,
             )
             self._dashboard.settings_changed.connect(self._on_settings_saved)
-            self._dashboard.preview_pill_requested.connect(self.preview_pill)
+            self._dashboard.preview_pill_requested.connect(lambda st="expanded": self.preview_pill(state=st))
             self._dashboard.preview_sound_requested.connect(self._on_preview_sound)
             self._dashboard.start_dictation_requested.connect(self._on_tray_toggle)
             self._dashboard.download_model_requested.connect(self._on_download_model)
@@ -382,6 +425,10 @@ class DictationController(QObject):
             self._dashboard.check_update_requested.connect(self._updater.check)
             self._dashboard.apply_update_requested.connect(self._updater.apply_update)
             self._dashboard.reset_data_requested.connect(self._on_reset_data)
+            self._dashboard.translate_text_requested.connect(self._on_translate_text_req)
+            self._dashboard.download_tr_pair_requested.connect(self._tr_downloader.download_pair)
+            self._dashboard.cancel_tr_download_requested.connect(self._tr_downloader.cancel)
+            self._dashboard.delete_tr_lang_requested.connect(self._on_delete_tr_lang)
             self._dashboard.set_file_jobs_provider(lambda: self._public_file_jobs())
             self._dashboard.set_ffmpeg_available(bool(get_ffmpeg_status()["available"]))
         if page is not None:
@@ -398,6 +445,63 @@ class DictationController(QObject):
             self._downloader.download_raw(item)
         else:
             self._downloader.download(item)
+
+    def _on_tr_partial(self, req_id: str, text: str) -> None:
+        if req_id.startswith("dict:"):
+            return
+        if self._dashboard is not None:
+            self._dashboard.push_translate_event({"id": req_id, "status": "partial", "text": text})
+
+    def _on_tr_done(self, req_id: str, text: str, ms: int) -> None:
+        if self._pending_dict_translate and self._pending_dict_translate["id"] == req_id:
+            orig = self._pending_dict_translate["orig"]
+            self._pending_dict_translate = None
+            self._deliver_dictation_text(text.strip() or orig)
+            return
+        if self._dashboard is not None:
+            self._dashboard.push_translate_event({"id": req_id, "status": "done", "text": text, "ms": ms})
+
+    def _on_tr_error(self, req_id: str, message: str) -> None:
+        if self._pending_dict_translate and self._pending_dict_translate["id"] == req_id:
+            orig = self._pending_dict_translate["orig"]
+            self._pending_dict_translate = None
+            self._deliver_dictation_text(orig)
+            return
+        if self._dashboard is not None:
+            self._dashboard.push_translate_event({"id": req_id, "status": "error", "message": message})
+
+    def _on_translate_text_req(self, req_id: str, text: str, src: str, tgt: str, ctrl: int) -> None:
+        if not is_pair_ready(src, tgt):
+            if self._dashboard is not None:
+                self._dashboard.push_translate_event(
+                    {"id": req_id, "status": "error", "message": "packs_missing"}
+                )
+            return
+        self._engine.translate_text(req_id, text, src, tgt, ctrl)
+
+    def _on_tr_dl_progress(self, key: str, done: int, total: int) -> None:
+        if self._dashboard is not None:
+            self._dashboard.push_translate_download(
+                {"key": key, "status": "downloading", "done": done, "total": total}
+            )
+
+    def _on_tr_dl_finished(self, key: str) -> None:
+        if self._dashboard is not None:
+            self._dashboard.push_translate_download({"key": key, "status": "done"})
+            self._dashboard.push_state()
+
+    def _on_tr_dl_cancelled(self, key: str) -> None:
+        if self._dashboard is not None:
+            self._dashboard.push_translate_download({"key": key, "status": "cancelled"})
+
+    def _on_tr_dl_failed(self, key: str, err: str) -> None:
+        if self._dashboard is not None:
+            self._dashboard.push_translate_download({"key": key, "status": "error", "error": err})
+
+    def _on_delete_tr_lang(self, code: str) -> None:
+        if delete_lang_pack(code) and self._dashboard is not None:
+            self._dashboard.push_state()
+            self._dashboard.push_toast("Language pack deleted")
 
     def _on_download_model(self, model_file: str) -> None:
         self._downloader.download(model_file)
@@ -699,7 +803,7 @@ class DictationController(QObject):
             volume=self._settings.sound_volume / 100.0,
         )
 
-    def preview_pill(self, duration_ms: int = 2200) -> None:
+    def preview_pill(self, duration_ms: int = 2400, state: str = "expanded") -> None:
         lang = self._settings.ui_lang
         samples = {
             "fa": "سلام، چطوری؟ امروز ساعت ۳ جلسه داریم.",
@@ -716,13 +820,38 @@ class DictationController(QObject):
             "en": "Release",
         }
         sample = samples.get(lang, samples["en"])
-        self._pill.show_state(
-            "listening",
-            tr(lang, "pill_listening"),
-            hint_text=hints.get(lang, tr(lang, "pill_hold_hint")),
-            preview_text=sample,
-            auto_hide_ms=duration_ms,
-        )
+        hint = hints.get(lang, tr(lang, "pill_hold_hint"))
+        if state == "listening":
+            self._pill.show_state(
+                "listening",
+                tr(lang, "pill_listening"),
+                hint_text=hint,
+                preview_text="",
+                auto_hide_ms=duration_ms,
+            )
+        elif state == "translating":
+            src = (self._settings.translate_src or "fa").upper()
+            tgt = (self._settings.translate_tgt or "en").upper()
+            self._pill.show_state(
+                "translating",
+                tr(lang, "pill_translating"),
+                route_badge=f"{src} → {tgt}",
+                auto_hide_ms=duration_ms,
+            )
+        elif state == "done":
+            self._pill.show_state(
+                "done",
+                tr(lang, "pill_done"),
+                auto_hide_ms=min(duration_ms, 1800),
+            )
+        else:
+            self._pill.show_state(
+                "listening",
+                tr(lang, "pill_listening"),
+                hint_text=hint,
+                preview_text=sample,
+                auto_hide_ms=duration_ms,
+            )
 
     def show_settings(self) -> None:
         self.show_dashboard(page="appearance")

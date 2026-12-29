@@ -61,6 +61,29 @@ def _free_port() -> int:
         return int(s.getsockname()[1])
 
 
+def _find_desktop_wallpaper() -> Path | None:
+    import ctypes
+    import os
+
+    candidates: list[Path] = []
+    try:
+        buf = ctypes.create_unicode_buffer(520)
+        if ctypes.windll.user32.SystemParametersInfoW(0x0073, len(buf), buf, 0) and buf.value:
+            candidates.append(Path(buf.value))
+    except Exception:
+        pass
+    appdata = os.environ.get("APPDATA", "")
+    if appdata:
+        candidates.append(Path(appdata) / "Microsoft" / "Windows" / "Themes" / "TranscodedWallpaper")
+    for p in candidates:
+        try:
+            if p.is_file() and p.stat().st_size > 0:
+                return p
+        except OSError:
+            continue
+    return None
+
+
 def _safe_subpath(base: Path, rel: str) -> Path | None:
     try:
         base_resolved = base.resolve()
@@ -83,10 +106,15 @@ class _IsolatedHandler(http.server.BaseHTTPRequestHandler):
         ".html": "text/html; charset=utf-8",
         ".css": "text/css; charset=utf-8",
         ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".webp": "image/webp",
+        ".bmp": "image/bmp",
         ".ico": "image/x-icon",
         ".svg": "image/svg+xml",
         ".json": "application/json",
         ".tzf": "application/octet-stream",
+        ".ttpack": "application/octet-stream",
         ".gz": "application/octet-stream",
         ".onnx": "application/octet-stream",
         ".tpar": "application/octet-stream",
@@ -123,6 +151,13 @@ class _IsolatedHandler(http.server.BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
         parsed = urllib.parse.urlsplit(self.path)
         path = parsed.path
+
+        if path == "/api/wallpaper":
+            if not self._check_token(parsed):
+                self._send_json(403, {"error": "forbidden"})
+                return
+            self._serve_wallpaper()
+            return
 
         if path.startswith("/api/events/"):
             if not self._check_token(parsed):
@@ -197,6 +232,49 @@ class _IsolatedHandler(http.server.BaseHTTPRequestHandler):
 
         ok = self.server_ref.dispatch(channel, action, payload)
         self._send_json(200 if ok else 404, {"ok": ok})
+
+    def _serve_wallpaper(self) -> None:
+        """Read-only endpoint serving the user's current Windows desktop wallpaper (or 204 if none)."""
+        wp = _find_desktop_wallpaper()
+        if wp is None:
+            try:
+                self.send_response(204)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+                pass
+            return
+        try:
+            size = wp.stat().st_size
+            if size <= 0 or size > 25 * 1024 * 1024:
+                self.send_response(204)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            with open(wp, "rb") as fh:
+                head = fh.read(16)
+            if head.startswith(b"\x89PNG\r\n\x1a\n"):
+                ctype = "image/png"
+            elif head.startswith(b"\xff\xd8\xff"):
+                ctype = "image/jpeg"
+            elif head.startswith(b"RIFF") and head[8:12] == b"WEBP":
+                ctype = "image/webp"
+            elif head.startswith(b"BM"):
+                ctype = "image/bmp"
+            else:
+                ctype = self.extensions_map.get(wp.suffix.lower()) or "image/jpeg"
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(size))
+            self.end_headers()
+            with open(wp, "rb") as fh:
+                while True:
+                    chunk = fh.read(256 * 1024)
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+            pass
 
     def _serve_file(self, file_path: Path) -> None:
         size = file_path.stat().st_size

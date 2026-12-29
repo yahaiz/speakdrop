@@ -158,6 +158,90 @@ onmessage = async ev => {
 };
 </script>
 
+<script id="tr-worker-src" type="text/plain">
+let x = null, corePtr = 0, trPtr = 0, activePair = "";
+const langBufs = {}, inBufs = {}, outBufs = {};
+function put(b) { const p = x.tinytranslate_alloc(b.length); if (!p) throw new Error("WASM alloc failed"); mem().set(b, p); return [p, b.length]; }
+function free([p, n]) { x.tinytranslate_dealloc(p, n); }
+function ensureCore(buf) {
+  if (corePtr) return 0;
+  const a = put(new Uint8Array(buf)), err = x.tinytranslate_alloc(256);
+  mem()[err] = 0;
+  const c = x.tinytranslate_core_load(a[0], a[1], err, 256);
+  free(a);
+  const e = c ? "" : str(err);
+  x.tinytranslate_dealloc(err, 256);
+  if (!c) throw new Error(e || "could not load translation core");
+  corePtr = c;
+}
+function ensurePair(src, tgt) {
+  const key = src + "->" + tgt;
+  if (activePair === key && trPtr) return;
+  if (!corePtr) throw new Error("translation core not loaded");
+  const sl = langBufs[src], ib = inBufs[src], tl = langBufs[tgt], ob = outBufs[tgt];
+  if (!sl || !ib || !tl || !ob) throw new Error("language packs missing for " + key);
+  if (trPtr) { x.tinytranslate_free(trPtr); trPtr = 0; activePair = ""; }
+  const a = put(sl), b = put(ib), c = put(tl), d = put(ob), err = x.tinytranslate_alloc(256);
+  mem()[err] = 0;
+  const tr = x.tinytranslate_load(corePtr, a[0], a[1], b[0], b[1], c[0], c[1], d[0], d[1], err, 256);
+  free(a); free(b); free(c); free(d);
+  const e = tr ? "" : str(err);
+  x.tinytranslate_dealloc(err, 256);
+  if (!tr) throw new Error(e || "could not load pair " + key);
+  if (H) x.tinytranslate_set_parallel_for(tr, x.tinytranslate_web_parallel_for(), 0, H + 1);
+  trPtr = tr;
+  activePair = key;
+}
+onmessage = async ev => {
+  const m = ev.data;
+  try {
+    if (m.type === "init") {
+      x = await instantiate(m, "tinytranslate");
+      postMessage({ type: "ready", threads: H + 1 });
+    } else if (m.type === "core") {
+      ensureCore(m.buf);
+      postMessage({ type: "core_loaded" });
+    } else if (m.type === "pack") {
+      if (m.kind === "lang") langBufs[m.lang] = new Uint8Array(m.buf);
+      else if (m.kind === "in") inBufs[m.lang] = new Uint8Array(m.buf);
+      else outBufs[m.lang] = new Uint8Array(m.buf);
+      postMessage({ type: "pack_loaded", kind: m.kind, lang: m.lang });
+    } else if (m.type === "translate") {
+      ensurePair(m.src, m.tgt);
+      const inp = put(new TextEncoder().encode(m.text));
+      const t0 = performance.now();
+      try {
+        const s = x.tinytranslate_stream_new(trPtr, inp[0], inp[1], 1, 4, m.ctrl || 0);
+        if (!s) throw new Error("could not start translation stream");
+        let last = "", lastEmit = 0;
+        try {
+          for (;;) {
+            const p = x.tinytranslate_stream_next(s);
+            if (!p) break;
+            const txt = str(p) || "";
+            const now = performance.now();
+            if (txt !== last) {
+              last = txt;
+              if (now - lastEmit >= 35) {
+                lastEmit = now;
+                postMessage({ type: "partial", id: m.id, text: last });
+              }
+            }
+          }
+        } finally {
+          x.tinytranslate_stream_free(s);
+        }
+        postMessage({ type: "done", id: m.id, text: last, ms: Math.round(performance.now() - t0) });
+      } finally {
+        free(inp);
+      }
+    }
+  } catch (err) {
+    postMessage({ type: "error", id: m.id, text: String(err && err.message || err) });
+  }
+};
+</script>
+
 <script id="helper-src" type="text/plain">
 onmessage = ev => {
   const w = ev.data;
@@ -343,6 +427,110 @@ const _token = new URLSearchParams(location.search).get("t") || "";
 const _tq = _token ? `?t=${encodeURIComponent(_token)}` : "";
 let _sendChain = Promise.resolve();
 
+// Lazy TinyTranslate worker (0 RAM & 0 CPU until user actually invokes translation)
+let trWorker = null, trInitPromise = null, trCoreLoaded = false;
+const trPacksLoaded = {}; // `${lang}:${kind}` -> true
+const trWaiters = {};
+let trSeq = 0;
+
+function _trCall(msg, transfer = [], expectType = "") {
+  return new Promise((resolve, reject) => {
+    const key = expectType || `id:${msg.id}`;
+    trWaiters[key] = { resolve, reject };
+    trWorker.postMessage(msg, transfer);
+  });
+}
+
+async function ensureTrWorker() {
+  if (trWorker) return trWorker;
+  if (trInitPromise) return trInitPromise;
+  trInitPromise = (async () => {
+    const threads = self.crossOriginIsolated && typeof SharedArrayBuffer === "function"
+      ? Math.min(4, navigator.hardwareConcurrency || 1)
+      : 1;
+    const [wasm, mt] = await Promise.all([
+      get("tinytranslate.wasm"),
+      threads > 1 ? get("tinytranslate-mt.wasm").catch(() => null) : null,
+    ]);
+    const src = URL.createObjectURL(new Blob([
+      document.getElementById("threads-src").textContent,
+      document.getElementById("tr-worker-src").textContent,
+    ], { type: "text/javascript" }));
+    trWorker = new Worker(src);
+    trWorker.addEventListener("message", () => URL.revokeObjectURL(src), { once: true });
+    trWorker.onmessage = ev => {
+      const m = ev.data;
+      if (m.type === "ready") {
+        trWaiters["ready"]?.resolve(m); delete trWaiters["ready"];
+      } else if (m.type === "core_loaded") {
+        trCoreLoaded = true;
+        trWaiters["core_loaded"]?.resolve(m); delete trWaiters["core_loaded"];
+      } else if (m.type === "pack_loaded") {
+        trPacksLoaded[`${m.lang}:${m.kind}`] = true;
+        const wk = `pack:${m.lang}:${m.kind}`;
+        trWaiters[wk]?.resolve(m); delete trWaiters[wk];
+      } else if (m.type === "partial") {
+        emit("tr_partial", { id: m.id, text: m.text });
+      } else if (m.type === "done") {
+        emit("tr_done", { id: m.id, text: m.text, ms: m.ms });
+        trWaiters[`id:${m.id}`]?.resolve(m); delete trWaiters[`id:${m.id}`];
+      } else if (m.type === "error") {
+        emit("tr_error", { id: m.id || "", message: m.text });
+        const wk = m.id ? `id:${m.id}` : "ready";
+        trWaiters[wk]?.reject(new Error(m.text)); delete trWaiters[wk];
+      }
+    };
+    const readyP = new Promise((resolve, reject) => { trWaiters["ready"] = { resolve, reject }; });
+    trWorker.postMessage(
+      { type: "init", wasm, mt, threads, helper: document.getElementById("helper-src").textContent },
+      [wasm].concat(mt ? [mt] : [])
+    );
+    await readyP;
+    return trWorker;
+  })().catch(err => {
+    trWorker = null; trInitPromise = null;
+    throw err;
+  });
+  return trInitPromise;
+}
+
+async function ensureTrPack(lang, kind, filename) {
+  const key = `${lang}:${kind}`;
+  if (trPacksLoaded[key]) return;
+  const r = await fetch(BASE + filename);
+  if (!r.ok) throw new Error(`Missing translation pack: ${filename}`);
+  const buf = await gunzip(await r.arrayBuffer());
+  const wk = `pack:${lang}:${kind}`;
+  const p = new Promise((resolve, reject) => { trWaiters[wk] = { resolve, reject }; });
+  trWorker.postMessage({ type: "pack", lang, kind, buf }, [buf]);
+  await p;
+}
+
+async function runTranslate(reqId, text, src, tgt, ctrl) {
+  try {
+    await ensureTrWorker();
+    if (!trCoreLoaded) {
+      emit("tr_status", { id: reqId, status: "loading" });
+      const r = await fetch(BASE + "core.ttpack.gz");
+      if (!r.ok) throw new Error("Missing core.ttpack.gz");
+      const buf = await gunzip(await r.arrayBuffer());
+      const p = new Promise((resolve, reject) => { trWaiters["core_loaded"] = { resolve, reject }; });
+      trWorker.postMessage({ type: "core", buf }, [buf]);
+      await p;
+    }
+    await ensureTrPack(src, "lang", `${src}.ttpack.gz`);
+    await ensureTrPack(src, "in", `${src}_in.ttpack.gz`);
+    await ensureTrPack(tgt, "lang", `${tgt}.ttpack.gz`);
+    await ensureTrPack(tgt, "out", `${tgt}_out.ttpack.gz`);
+    const id = reqId || `t${++trSeq}`;
+    const p = new Promise((resolve, reject) => { trWaiters[`id:${id}`] = { resolve, reject }; });
+    trWorker.postMessage({ type: "translate", id, text, src, tgt, ctrl: Number(ctrl) || 0 });
+    await p;
+  } catch (err) {
+    emit("tr_error", { id: reqId || "", message: String(err && err.message || err) });
+  }
+}
+
 bridge = {
   onEngineEvent(rawJson) {
     _sendChain = _sendChain.then(() =>
@@ -371,6 +559,7 @@ es.onmessage = ev => {
     else if (m.cmd === "beginFile") eng.beginFile();
     else if (m.cmd === "appendFileChunkBase64") eng.appendFileChunkBase64(m.b64);
     else if (m.cmd === "runFile") eng.runFile(m.file, m.lang);
+    else if (m.cmd === "translateText") runTranslate(m.id, m.text, m.src, m.tgt, m.ctrl);
   } catch (err) {
     emit("error", { message: String(err && err.message || err) });
   }

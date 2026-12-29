@@ -81,7 +81,7 @@ PILL_STYLES: dict[str, PillStyle] = {
         use_orb=True,
         bg=QColor(0, 0, 0, 255),
         bg_bottom=None,
-        border=QColor(255, 255, 255, 16),
+        border=QColor(0, 0, 0, 0),
         top_highlight=None,
         text=QColor(255, 255, 255),
         muted=QColor(156, 163, 175),
@@ -231,6 +231,33 @@ PILL_STYLES: dict[str, PillStyle] = {
 }
 
 PILL_STYLE_ORDER = ["obsidian", "island", "porcelain", "pearl", "frost_island", "titanium"]
+
+PILL_MOTIONS: dict[str, dict[str, float | str]] = {
+    "bloom": {"k": 225.0, "d": 15.5, "wk": 185.0, "wd": 14.5, "smooth": 13.0, "label": "Liquid Bloom"},
+    "aurora": {"k": 145.0, "d": 18.5, "wk": 140.0, "wd": 18.0, "smooth": 8.0, "label": "Aurora Ribbon"},
+    "eq": {"k": 340.0, "d": 28.0, "wk": 320.0, "wd": 26.0, "smooth": 18.0, "label": "Harmonic EQ"},
+    "prism": {"k": 210.0, "d": 21.0, "wk": 210.0, "wd": 21.0, "smooth": 13.0, "label": "Magnetic Prism"},
+    "morph": {"k": 260.0, "d": 18.0, "wk": 210.0, "wd": 17.5, "smooth": 13.0, "label": "Kinetic Morph"},
+}
+PILL_MOTION_ORDER = ["bloom", "aurora", "eq", "prism", "morph"]
+
+
+def resolve_pill_motion(motion_id: str) -> str:
+    return motion_id if motion_id in PILL_MOTIONS else "bloom"
+
+
+PILL_TRANSITIONS: dict[str, dict[str, float | str]] = {
+    "silk": {"k": 155.0, "d": 21.0, "wk": 145.0, "wd": 20.0, "col_rate": 3.4, "label": "Silk Drift"},
+    "droplet": {"k": 270.0, "d": 15.0, "wk": 220.0, "wd": 14.0, "col_rate": 6.5, "label": "Droplet Snap"},
+    "shutter": {"k": 390.0, "d": 34.0, "wk": 380.0, "wd": 34.0, "col_rate": 12.0, "label": "Aperture Shutter"},
+    "carry": {"k": 230.0, "d": 19.0, "wk": 135.0, "wd": 16.0, "col_rate": 5.5, "label": "Fluid Carry"},
+    "focus": {"k": 210.0, "d": 24.0, "wk": 220.0, "wd": 24.0, "col_rate": 5.0, "label": "Focus Pulse"},
+}
+PILL_TRANSITION_ORDER = ["silk", "droplet", "shutter", "carry", "focus"]
+
+
+def resolve_pill_transition(transition_id: str) -> str:
+    return transition_id if transition_id in PILL_TRANSITIONS else "droplet"
 
 
 def resolve_pill_style(style_id: str) -> PillStyle:

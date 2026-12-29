@@ -32,6 +32,7 @@ from app.i18n import tr
 from app.injector import copy_text
 from app.model_catalog import format_model_label, get_merged_models
 from app.server import LocalAssetServer
+from app.translator import get_core_size_mb, get_translate_languages, is_core_installed
 from app.ui.theme import detect_windows_dark
 
 STARTUP_REG_PATH = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -71,7 +72,7 @@ class WebDashboardWindow(QObject):
     """Controller for the native WebView2 dashboard subprocess (zero QtWebEngine)."""
 
     settings_changed = Signal(object)  # Settings
-    preview_pill_requested = Signal()
+    preview_pill_requested = Signal(str)  # state: "listening" | "expanded" | "translating" | "done"
     preview_sound_requested = Signal(str)
     start_dictation_requested = Signal()
     download_model_requested = Signal(str)
@@ -88,6 +89,10 @@ class WebDashboardWindow(QObject):
     check_update_requested = Signal()
     apply_update_requested = Signal()
     reset_data_requested = Signal()
+    translate_text_requested = Signal(str, str, str, str, int)  # req_id, text, src, tgt, ctrl
+    download_tr_pair_requested = Signal(str, str)  # src, tgt
+    cancel_tr_download_requested = Signal(str)  # key
+    delete_tr_lang_requested = Signal(str)  # lang code
     _action_received = Signal(str, dict)  # marshal HTTP thread callbacks onto Qt main thread
 
     def __init__(
@@ -134,7 +139,10 @@ class WebDashboardWindow(QObject):
             if isinstance(patch, dict):
                 self._on_patch(patch)
         elif action == "previewPill":
-            self.preview_pill_requested.emit()
+            st = str(payload.get("state") or "expanded")
+            if st not in ("listening", "expanded", "translating", "done"):
+                st = "expanded"
+            self.preview_pill_requested.emit(st)
         elif action == "previewSound":
             self.preview_sound_requested.emit(str(payload.get("kind") or "start"))
         elif action == "startDictation":
@@ -217,6 +225,25 @@ class WebDashboardWindow(QObject):
             self.apply_update_requested.emit()
         elif action == "resetData":
             self.reset_data_requested.emit()
+        elif action == "translateText":
+            txt = str(payload.get("text") or "").strip()
+            src = str(payload.get("src") or self._settings.translate_src)
+            tgt = str(payload.get("tgt") or self._settings.translate_tgt)
+            rid = str(payload.get("id") or "")
+            try:
+                ctrl = int(payload.get("ctrl", 0))
+            except (TypeError, ValueError):
+                ctrl = 0
+            if txt:
+                self.translate_text_requested.emit(rid, txt, src, tgt, ctrl)
+        elif action == "downloadTranslatePair":
+            src = str(payload.get("src") or self._settings.translate_src)
+            tgt = str(payload.get("tgt") or self._settings.translate_tgt)
+            self.download_tr_pair_requested.emit(src, tgt)
+        elif action == "cancelTranslateDownload":
+            self.cancel_tr_download_requested.emit(str(payload.get("key") or ""))
+        elif action == "deleteTranslateLang":
+            self.delete_tr_lang_requested.emit(str(payload.get("code") or ""))
 
     def show(self) -> None:
         if self._proc is None or self._proc.poll() is not None:
@@ -357,6 +384,11 @@ class WebDashboardWindow(QObject):
             "app_version": __version__,
             "ffmpeg_available": self._ffmpeg_available,
             "file_jobs": self._file_jobs_provider(),
+            "translate": {
+                "core_installed": is_core_installed(),
+                "core_size_mb": get_core_size_mb(),
+                "langs": get_translate_languages(lang),
+            },
         }
 
     def set_settings(self, settings: Settings) -> None:
@@ -368,6 +400,12 @@ class WebDashboardWindow(QObject):
 
     def push_model_update_status(self, payload: dict[str, Any]) -> None:
         self._server.publish("dashboard", {"cmd": "modelUpdateStatus", "data": payload})
+
+    def push_translate_event(self, payload: dict[str, Any]) -> None:
+        self._server.publish("dashboard", {"cmd": "translateEvent", "data": payload})
+
+    def push_translate_download(self, payload: dict[str, Any]) -> None:
+        self._server.publish("dashboard", {"cmd": "translateDownload", "data": payload})
 
     def push_download_progress(
         self,

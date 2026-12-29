@@ -95,13 +95,17 @@ class Settings:
     onboarding_done: bool = False
     theme: str = "light"  # "light" (default), "dark", "system" — independent of pill_style
     pill_style: str = "obsidian"  # "obsidian", "island", "porcelain", "pearl", "frost_island", "titanium"
+    pill_motion: str = "bloom"  # "bloom", "aurora", "eq", "prism", "morph"
+    pill_transition: str = "droplet"  # "silk", "droplet", "shutter", "carry", "focus"
+    pill_edge_attach: bool = False  # True = living droplet fused flush to monitor edge
+    pill_respect_taskbar: bool = True  # True = use availableGeometry (all taskbar sides)
     mic_device: int | None = None  # None = system default
     auto_paste: bool = True
     restore_clipboard: bool = True
     sound_cues: bool = False  # OFF by default (quiet, minimal)
     sound_pack: str = "wood"  # "wood" | "bubble" | "glass"
     sound_volume: int = 45  # 0 .. 100
-    pill_position: str = "bottom-center"  # bottom-center/left/right, top-center/left/right, custom
+    pill_position: str = "bottom-center"  # top/middle/bottom + left/center/right, custom
     pill_x: int | None = None
     pill_y: int | None = None
     start_with_windows: bool = False
@@ -109,6 +113,11 @@ class Settings:
     polish_rules: list[dict[str, Any]] = field(
         default_factory=lambda: [dict(r) for r in DEFAULT_POLISH_RULES]
     )
+    # Optional on-device translation (TinyTranslate, Apache-2.0) — OFF by default.
+    translate_dictation: bool = False
+    translate_src: str = "fa"
+    translate_tgt: str = "en"
+    translate_formality: int = 0  # 0=auto, 2=informal, 4=formal, 8=plural
 
 
 def ensure_data_dir() -> None:

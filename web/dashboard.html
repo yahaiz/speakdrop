@@ -106,40 +106,69 @@
   }
 
   aside {
-    width: 224px;
+    width: 236px;
     background: var(--sidebar);
     border-inline-end: 1px solid var(--divider);
-    padding: 18px 10px 14px;
+    padding: 16px 10px 12px;
     display: flex;
     flex-direction: column;
-    gap: 1px;
+    gap: 2px;
     flex-shrink: 0;
     overflow-y: auto;
-    transition: background 0.28s var(--ease);
+    overflow-x: hidden;
+    transition: width 0.22s var(--ease), background 0.28s var(--ease);
+  }
+  body.aside-collapsed aside {
+    width: 68px;
+    padding: 16px 8px 12px;
+    align-items: center;
   }
 
   .brand {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 4px 10px 18px;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 6px 16px;
+    width: 100%;
   }
+  .brand-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
   .brand img { width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0; object-fit: contain; }
-  .brand-name { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
+  .brand-name { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   html[dir="rtl"] .brand-name, html[dir="rtl"] .page-title { letter-spacing: 0; }
+  .aside-collapse-btn {
+    width: 28px; height: 28px; border-radius: 7px; border: 1px solid transparent;
+    background: transparent; color: var(--muted); cursor: pointer; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+  .aside-collapse-btn:hover { background: var(--hover-row); color: var(--text); border-color: var(--divider); }
+  .aside-collapse-btn svg { width: 15px; height: 15px; transition: transform 0.2s var(--ease); }
+  html[dir="rtl"] .aside-collapse-btn svg { transform: scaleX(-1); }
+  body.aside-collapsed .brand { flex-direction: column; padding: 2px 0 12px; gap: 8px; }
+  body.aside-collapsed .brand-name,
+  body.aside-collapsed .nav-section,
+  body.aside-collapsed .nav-label,
+  body.aside-collapsed .nav-badge,
+  body.aside-collapsed .aside-card-meta,
+  body.aside-collapsed .aside-ver-row { display: none; }
+  body.aside-collapsed .nav-btn { justify-content: center; padding: 9px; width: 42px; height: 42px; }
+  body.aside-collapsed .nav-btn::before { top: 9px; bottom: 9px; }
+  body.aside-collapsed .nav-dot { position: absolute; top: 8px; inset-inline-end: 8px; }
 
   .nav-section {
     font-size: 10.5px;
     font-weight: 600;
     color: var(--muted);
-    opacity: 0.72;
-    padding: 14px 11px 5px;
+    opacity: 0.68;
+    padding: 14px 10px 5px;
     letter-spacing: 0.04em;
     text-transform: uppercase;
   }
   html[dir="rtl"] .nav-section { letter-spacing: 0; text-transform: none; font-size: 11px; }
 
   .nav-btn {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -150,13 +179,27 @@
     font: inherit;
     font-size: 13px;
     font-weight: 500;
-    padding: 7px 11px;
-    border-radius: 8px;
+    padding: 8px 11px;
+    border-radius: 9px;
     cursor: pointer;
     text-align: start;
     transition: background 0.16s var(--ease), color 0.16s var(--ease), border-color 0.16s var(--ease);
   }
+  .nav-btn::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 0;
+    top: 7px;
+    bottom: 7px;
+    width: 3px;
+    border-radius: 99px;
+    background: var(--accent);
+    opacity: 0;
+    transform: scaleY(0.4);
+    transition: opacity 0.16s ease, transform 0.2s var(--ease);
+  }
   .nav-btn svg { width: 16px; height: 16px; flex-shrink: 0; opacity: 0.85; }
+  .nav-label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .nav-btn:hover { background: var(--hover-row); color: var(--text); }
   .nav-btn.active {
     background: var(--nav-active-bg);
@@ -165,16 +208,42 @@
     font-weight: 600;
     box-shadow: var(--nav-active-shadow);
   }
+  .nav-btn.active::before { opacity: 1; transform: scaleY(1); }
   .nav-btn.active svg { color: var(--accent); opacity: 1; }
+
+  .nav-badge {
+    display: none; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 700; line-height: 1;
+    padding: 2px 6px; border-radius: 99px;
+    background: var(--accent-soft); color: var(--accent);
+    flex-shrink: 0;
+  }
+  .nav-badge.show { display: inline-flex; }
+  .nav-dot {
+    display: none; width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
+    background: #10b981;
+  }
+  .nav-dot.warn { background: #ef4444; }
+  .nav-dot.show { display: block; }
 
   .aside-spacer { flex: 1; }
   .aside-footer {
     margin-top: auto;
     padding-top: 10px;
-    border-top: 1px solid var(--divider);
+    width: 100%;
+  }
+  .aside-card {
+    background: var(--group);
+    border: 1px solid var(--divider);
+    border-radius: 12px;
+    padding: 8px 10px;
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 6px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+  }
+  body.aside-collapsed .aside-card {
+    padding: 8px 0; align-items: center; border-radius: 10px;
   }
   .aside-status {
     display: flex;
@@ -183,25 +252,42 @@
     width: 100%;
     border: none;
     background: transparent;
-    border-radius: 8px;
+    border-radius: 7px;
     cursor: pointer;
     font: inherit;
-    font-size: 11.5px;
-    color: var(--muted);
-    padding: 7px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+    padding: 3px 4px;
     text-align: start;
-    transition: background 0.15s ease, color 0.15s ease;
+    transition: background 0.15s ease;
   }
-  .aside-status:hover { background: var(--hover-row); color: var(--text); }
-  .aside-version {
+  .aside-status:hover { background: var(--hover-row); }
+  body.aside-collapsed .aside-status { justify-content: center; width: auto; padding: 4px; }
+  .aside-ver-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 2px 10px 4px;
+    padding: 4px 4px 1px;
+    border-top: 1px solid var(--divider);
     font-size: 11px;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
+  .aside-upd-btn {
+    position: relative;
+    border: none; background: transparent; color: var(--muted);
+    cursor: pointer; padding: 3px 5px; border-radius: 6px;
+    display: inline-flex; align-items: center; gap: 4px;
+    font: inherit; font-size: 10.5px; font-weight: 600;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .aside-upd-btn:hover { background: var(--hover-row); color: var(--accent); }
+  .aside-upd-btn svg { width: 12px; height: 12px; }
+  .aside-upd-dot {
+    display: none; width: 6px; height: 6px; border-radius: 50%; background: var(--danger);
+  }
+  .aside-upd-dot.show { display: inline-block; }
   .status-dot {
     width: 7px;
     height: 7px;
@@ -547,7 +633,14 @@
   .pm-tr i { top: 4px; right: 4px; }
   .pm-bl i { bottom: 4px; left: 4px; }
   .pm-bc i { bottom: 4px; left: 50%; transform: translateX(-50%); }
+  .pm-ml i { top: 50%; left: 4px; transform: translateY(-50%); }
+  .pm-mr i { top: 50%; right: 4px; transform: translateY(-50%); }
   .pm-br i { bottom: 4px; right: 4px; }
+  .pos-center-cell {
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 10px; border: 1px dashed var(--divider);
+    color: var(--muted); opacity: 0.5;
+  }
 
   .pos-bar-foot {
     display: flex;
@@ -882,7 +975,7 @@
 
   .mp-obsidian { background: rgba(18,22,30,.92); border: 1px solid rgba(255,255,255,.14); color: #2dd4bf; }
   .mp-obsidian .mline { background: #e2e8f0; }
-  .mp-island { background: #050507; border: 1px solid rgba(255,255,255,.1); }
+  .mp-island { background: #000000; border: none; }
   .mp-island .morb { background: radial-gradient(circle at 35% 35%, #67e8f9, #6366f1); box-shadow: 0 0 8px rgba(99,102,241,.7); }
   .mp-island .mline { background: #fff; }
   .mp-porcelain { background: #fff; border: 1px solid rgba(15,23,42,.1); color: #0d9488; }
@@ -1332,6 +1425,861 @@
     background: var(--sidebar);
   }
 
+  /* ===== OPTIONAL LOCAL TRANSLATION (TinyTranslate) ===== */
+  .tl-bar {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    background: var(--group); border: 1px solid var(--group-border);
+    border-radius: 16px; padding: 10px 12px;
+    box-shadow: var(--card-shadow); margin-bottom: 12px;
+  }
+  .tl-bar .dd-wrap { flex: 1; min-width: 150px; }
+  .tl-bar .dd-trigger { width: 100%; }
+  .tl-swap {
+    width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+    border: 1px solid var(--card-ring); background: var(--bg); color: var(--text);
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    transition: transform 0.28s var(--ease), border-color 0.16s ease, background 0.16s ease;
+  }
+  .tl-swap:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+  .tl-swap.spin { transform: rotate(180deg); }
+  .tl-swap svg { width: 16px; height: 16px; }
+  .tl-dl-card {
+    display: none; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+    background: var(--accent-soft); border: 1px solid rgba(40,48,128,0.18);
+    border-radius: 14px; padding: 12px 16px; margin-bottom: 12px;
+  }
+  .tl-dl-card.show { display: flex; }
+  .tl-bar .dd-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .tl-panes {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
+  }
+  @media (max-width: 720px) { .tl-panes { grid-template-columns: 1fr; } }
+  .tl-pane {
+    background: var(--group); border: 1px solid var(--group-border);
+    border-radius: 16px; box-shadow: var(--card-shadow);
+    display: flex; flex-direction: column; overflow: hidden; min-height: 230px;
+  }
+  .tl-pane-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 9px 14px; border-bottom: 1px solid var(--divider);
+    font-size: 11.5px; font-weight: 600; color: var(--muted);
+  }
+  .tl-textarea {
+    flex: 1; width: 100%; min-height: 155px; border: none; outline: none; resize: none;
+    background: transparent; color: var(--text); font: inherit; font-size: 14.5px; line-height: 1.65;
+    padding: 14px 16px; unicode-bidi: plaintext; text-align: start;
+  }
+  .tl-output {
+    flex: 1; min-height: 155px; padding: 14px 16px;
+    font-size: 14.5px; line-height: 1.65; color: var(--text);
+    white-space: pre-wrap; word-break: break-word;
+    unicode-bidi: plaintext; text-align: start; overflow-y: auto; max-height: 360px;
+  }
+  .tl-output.empty { color: var(--muted); opacity: 0.72; }
+  .tl-pane-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 12px; border-top: 1px solid var(--divider);
+    font-size: 11px; color: var(--muted);
+  }
+  .tl-offline-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11px; color: var(--muted);
+    padding: 3px 9px; border-radius: 99px; background: var(--sidebar);
+  }
+  .tl-offline-badge i { width: 6px; height: 6px; border-radius: 50%; background: var(--green, #16a34a); display: inline-block; }
+  .tl-active-badge {
+    display: none; align-items: center; gap: 5px;
+    font-size: 11px; font-weight: 600; color: var(--accent);
+    background: var(--accent-soft); border: 1px solid rgba(40,48,128,0.18);
+    padding: 3px 10px; border-radius: 99px; cursor: pointer;
+    transition: border-color 0.16s ease, filter 0.16s ease;
+  }
+  .tl-active-badge:hover { border-color: var(--accent); }
+  .tl-active-badge.show { display: inline-flex; }
+  .tl-dict-sub {
+    display: none; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding: 10px 18px 12px; background: var(--bg);
+  }
+  .tl-dict-sub.show { display: flex; }
+  .tl-dict-pair { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .tl-dict-pair .dd-wrap { min-width: 118px; }
+  .tl-dict-pair .dd-trigger { padding: 5px 10px; font-size: 12px; width: 100%; }
+  .tl-dict-pair .dd-opt { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .tl-status-ok { font-size: 11.5px; color: var(--green, #16a34a); font-weight: 600; display: inline-flex; align-items: center; gap: 5px; }
+  .tl-status-ok i { width: 6px; height: 6px; border-radius: 50%; background: var(--green, #16a34a); display: inline-block; }
+  .tl-status-warn { font-size: 11.5px; color: #b45309; background: rgba(245,158,11,0.12); padding: 3px 10px; border-radius: 99px; font-weight: 600; }
+
+  .tl-dict-badge {
+    display: none; align-items: center; gap: 5px;
+    padding: 3px 9px; border-radius: 99px;
+    background: var(--accent-soft); color: var(--accent);
+    font-size: 11px; font-weight: 700; cursor: pointer; border: none;
+    transition: filter 0.15s ease;
+  }
+  .tl-dict-badge.show { display: inline-flex; }
+  .tl-dict-badge:hover { filter: brightness(0.95); }
+  .tl-dict-sub {
+    display: none; flex-direction: column; gap: 8px;
+  }
+  .tl-dict-sub.show { display: flex; }
+  .tl-dict-route {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    width: 100%;
+  }
+  .tl-dict-route .dd-wrap { flex: 1; min-width: 130px; }
+  .tl-dict-route .dd-trigger { width: 100%; padding: 6px 10px; font-size: 12px; }
+  .tl-dict-status {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    font-size: 11.5px; color: var(--muted);
+  }
+  .tl-dict-status.ok { color: var(--green, #16a34a); }
+  .tl-dict-status.warn { color: #d97706; }
+
+  .motion-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 2px;
+  }
+  @media (max-width: 980px) { .motion-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 680px) { .motion-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .motion-card {
+    position: relative;
+    border: 1px solid var(--card-ring);
+    background: var(--group);
+    border-radius: 13px;
+    padding: 12px 10px 10px;
+    cursor: pointer;
+    text-align: center;
+    font: inherit;
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    box-shadow: var(--group-shadow);
+    transition: transform 0.16s var(--ease), border-color 0.16s ease, box-shadow 0.16s ease;
+  }
+  .motion-card:hover { transform: translateY(-1px); border-color: var(--border-soft); }
+  .motion-card.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    box-shadow: 0 0 0 1px var(--accent), var(--group-shadow);
+  }
+  .motion-card .mot-ic {
+    width: 34px; height: 22px; border-radius: 99px;
+    display: flex; align-items: center; justify-content: center; gap: 2px;
+    background: var(--bg); border: 1px solid var(--divider);
+    position: relative; overflow: hidden;
+  }
+  .motion-card.active .mot-ic { border-color: var(--accent); }
+  .motion-card .mot-ic .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  .motion-card.active .mot-ic.ic-bloom .dot { animation: mBloom 1.6s ease-in-out infinite; }
+  @keyframes mBloom { 0%,100% { transform: scale(0.85); } 50% { transform: scale(1.22); } }
+  .motion-card .mot-ic.ic-aurora { background: linear-gradient(90deg, rgba(45,212,191,0.22), rgba(139,92,246,0.28), rgba(56,189,248,0.22)); }
+  .motion-card .mot-ic.ic-eq i { width: 2.2px; border-radius: 99px; background: var(--accent); display: block; height: 7px; }
+  .motion-card .mot-ic.ic-eq i:nth-child(2) { height: 12px; }
+  .motion-card .mot-ic.ic-eq i:nth-child(3) { height: 9px; }
+  .motion-card .mot-ic.ic-eq i:nth-child(4) { height: 13px; }
+  .motion-card .mot-ic.ic-prism { box-shadow: inset 0 0 0 1.4px var(--accent); }
+  .motion-card .mot-ic.ic-morph::after { content: ""; width: 14px; height: 6px; border-radius: 99px; background: var(--accent); }
+  .motion-card .mot-name { font-size: 11.5px; font-weight: 700; color: var(--text); }
+  .motion-card.active .mot-name { color: var(--accent); }
+  .motion-card .mot-sub { font-size: 10px; color: var(--muted); line-height: 1.3; }
+
+  /* ===== APPEARANCE & CAPSULE STUDIO (.ap-*) ===== */
+  .ap-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .ap-head .page-title { margin-bottom: 3px; }
+  .ap-head .page-sub { margin-bottom: 0; }
+  .ap-preview-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: var(--accent);
+    color: var(--accent-fg);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(40, 53, 147, 0.22);
+    transition: background 0.16s ease, transform 0.14s var(--ease), box-shadow 0.16s ease;
+    white-space: nowrap;
+  }
+  .ap-preview-cta:hover { background: var(--accent-hover); transform: translateY(-1px); }
+  .ap-preview-cta:active { transform: translateY(0); }
+  .ap-preview-cta svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+  .ap-tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 11px;
+    background: var(--seg-track);
+    margin-bottom: 16px;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .ap-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    padding: 7px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.18s var(--ease), color 0.18s ease, box-shadow 0.18s ease;
+  }
+  .ap-tab svg { width: 14px; height: 14px; opacity: 0.78; }
+  .ap-tab:hover { color: var(--text); }
+  .ap-tab.active {
+    background: var(--seg-thumb);
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: var(--seg-thumb-shadow);
+  }
+  .ap-tab.active svg { color: var(--accent); opacity: 1; }
+
+  .ap-stage {
+    position: relative;
+    border-radius: 20px;
+    overflow: hidden;
+    margin-bottom: 18px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.10), inset 0 0 0 1px rgba(128, 128, 128, 0.14);
+  }
+  .ap-stage.is-monitor {
+    background: var(--group);
+    border: 1px solid var(--group-border);
+    padding: 16px;
+    box-shadow: var(--group-shadow);
+    margin-bottom: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .ap-monitor {
+    position: relative;
+    height: 204px;
+    border-radius: 20px;
+    overflow: hidden;
+    background-color: #0d151d;
+    background-image:
+      radial-gradient(circle at 22% 88%, rgba(16, 185, 129, 0.55) 0%, transparent 48%),
+      radial-gradient(circle at 78% 18%, rgba(56, 189, 248, 0.42) 0%, transparent 45%),
+      linear-gradient(155deg, #061822 0%, #0b342e 55%, #07191a 100%);
+    background-size: cover;
+    background-position: center;
+    transition: background 0.28s ease;
+  }
+  .ap-monitor::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 48%, transparent 38%, rgba(0, 0, 0, 0.22) 100%);
+    pointer-events: none;
+    z-index: 1;
+  }
+  .ap-monitor[data-bg="light"]::before {
+    background: radial-gradient(circle at 50% 48%, transparent 50%, rgba(15, 23, 42, 0.06) 100%);
+  }
+  .ap-stage.is-monitor .ap-monitor {
+    height: auto;
+    aspect-ratio: 16 / 9;
+    width: 100%;
+    border-radius: 12px;
+    border: 1px solid rgba(128, 128, 128, 0.24);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+  }
+  .ap-monitor[data-bg="dark"] {
+    background-image: radial-gradient(circle at 50% 42%, #1e2433 0%, #0b0e14 78%) !important;
+  }
+  .ap-monitor[data-bg="light"] {
+    background-image: radial-gradient(circle at 35% 30%, #f8fafc 0%, #dde4ef 100%) !important;
+  }
+  .ap-monitor[data-bg="aurora"] {
+    background-image:
+      radial-gradient(circle at 18% 22%, rgba(99, 102, 241, 0.58) 0%, transparent 50%),
+      radial-gradient(circle at 82% 76%, rgba(45, 212, 191, 0.52) 0%, transparent 52%),
+      linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%) !important;
+  }
+  .ap-monitor.has-real-wp[data-bg="desktop"] {
+    background-size: cover;
+    background-position: center;
+  }
+  /* Minimalist frosted taskbar — shown ONLY in 16:9 Placement Monitor mode */
+  .ap-taskbar {
+    display: none;
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 11px;
+    background: rgba(15, 23, 42, 0.48);
+    backdrop-filter: blur(10px);
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+    transition: opacity 0.2s ease;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .ap-stage.is-monitor .ap-taskbar { display: block; }
+  .ap-monitor[data-bg="light"] .ap-taskbar {
+    background: rgba(255, 255, 255, 0.72);
+    border-top-color: rgba(15, 23, 42, 0.12);
+  }
+  .ap-monitor.ignore-tb .ap-taskbar { opacity: 0.22; }
+
+  /* Two-column split layout for Placement tab */
+  .ap-place-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 900px) { .ap-place-split { grid-template-columns: 1fr; } }
+  .ap-mon-caption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 12px;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .ap-stage.is-monitor .ap-stage-bar {
+    position: static;
+    transform: none;
+    background: transparent;
+    backdrop-filter: none;
+    border: none;
+    box-shadow: none;
+    padding: 12px 0 0;
+    justify-content: space-between;
+    width: 100%;
+  }
+  .ap-stage.is-monitor .ap-chip-btn {
+    color: var(--muted);
+    border-color: var(--divider);
+    background: transparent;
+  }
+  .ap-stage.is-monitor .ap-chip-btn:hover { background: var(--hover-row); color: var(--text); }
+  .ap-stage.is-monitor .ap-chip-btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .ap-stage.is-monitor .ap-bg-swatches { position: static; background: var(--seg-track); border: none; padding: 3px 6px; margin-top: 10px; align-self: flex-end; }
+  .ap-stage.is-monitor .ap-stage-sep { display: none; }
+  .ap-stage:not(.is-monitor) .ap-bg-swatches {
+    position: absolute;
+    top: 12px;
+    inset-inline-start: 12px;
+    z-index: 6;
+    background: rgba(15, 17, 24, 0.42);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    padding: 4px 6px;
+  }
+  .ap-stage:not(.is-monitor) .ap-monitor[data-bg="light"] ~ .ap-stage-bar .ap-bg-swatches {
+    background: rgba(255, 255, 255, 0.65);
+  }
+  .ap-stage:not(.is-monitor) .ap-stage-bar {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 6;
+    background: rgba(15, 17, 24, 0.56);
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 99px;
+    padding: 4px 6px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    flex-wrap: nowrap;
+    gap: 6px;
+    max-width: calc(100% - 24px);
+  }
+  .ap-stage:not(.is-monitor) .ap-chip-btn {
+    color: rgba(255, 255, 255, 0.82);
+    border: none;
+    background: transparent;
+    padding: 5px 11px;
+    font-size: 11.5px;
+    border-radius: 99px;
+  }
+  .ap-stage:not(.is-monitor) .ap-chip-btn:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+  .ap-stage:not(.is-monitor) .ap-chip-btn.active {
+    background: rgba(255, 255, 255, 0.96);
+    color: #0f172a;
+    font-weight: 600;
+  }
+  .ap-stage:not(.is-monitor) .ap-stage-sep {
+    width: 1px; height: 16px; background: rgba(255, 255, 255, 0.2); flex-shrink: 0;
+  }
+  .ap-stage:not(.is-monitor).stage-light .ap-stage-bar {
+    background: rgba(255, 255, 255, 0.72);
+    border-color: rgba(15, 23, 42, 0.12);
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.10);
+  }
+  .ap-stage:not(.is-monitor).stage-light .ap-chip-btn { color: rgba(15, 23, 42, 0.72); }
+  .ap-stage:not(.is-monitor).stage-light .ap-chip-btn:hover { background: rgba(15, 23, 42, 0.08); color: #0f172a; }
+  .ap-stage:not(.is-monitor).stage-light .ap-chip-btn.active { background: #0f172a; color: #fff; }
+  .ap-stage:not(.is-monitor).stage-light .ap-stage-sep { background: rgba(15, 23, 42, 0.16); }
+  .ap-stage:not(.is-monitor) .ap-pill-anchor {
+    top: 42% !important;
+    left: 50% !important;
+    right: auto !important;
+    bottom: auto !important;
+    transform: translate(-50%, -50%) scale(1.16) !important;
+  }
+  .ap-stage.is-monitor .ap-pill-wrap {
+    transform: scale(0.64);
+  }
+  .ap-stage.is-monitor .ap-pill-wrap.origin-tl { transform-origin: top left; }
+  .ap-stage.is-monitor .ap-pill-wrap.origin-tc { transform-origin: top center; }
+  .ap-stage.is-monitor .ap-pill-wrap.origin-tr { transform-origin: top right; }
+  .ap-stage.is-monitor .ap-pill-wrap.origin-ml { transform-origin: center left; }
+  .ap-stage.is-monitor .ap-pill-wrap.origin-mr { transform-origin: center right; }
+  .ap-stage.is-monitor .ap-pill-wrap.origin-bl { transform-origin: bottom left; }
+  .ap-stage.is-monitor .ap-pill-wrap.origin-bc { transform-origin: bottom center; }
+  .ap-stage.is-monitor .ap-pill-wrap.origin-br { transform-origin: bottom right; }
+  .ap-pill-anchor {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    transition: all 0.28s var(--ease);
+    z-index: 3;
+  }
+  .ap-pill {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 0 14px;
+    min-width: 170px;
+    max-width: min(360px, 84%);
+    height: 36px;
+    border-radius: 999px;
+    direction: rtl;
+    overflow: hidden;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+    transition:
+      width 0.34s var(--ease),
+      height 0.34s var(--ease),
+      border-radius 0.34s var(--ease),
+      background 0.22s ease,
+      border-color 0.22s ease,
+      transform 0.34s var(--ease),
+      opacity 0.26s ease;
+    --ap-bg: rgba(18, 22, 30, 0.92);
+    --ap-border: rgba(255, 255, 255, 0.16);
+    --ap-text: #f1f5f9;
+    --ap-muted: #9ca8bc;
+    --ap-acc: #2dd4bf;
+    --ap-acc2: #a78bfa;
+    background: var(--ap-bg);
+    border: 1px solid var(--ap-border);
+    color: var(--ap-text);
+  }
+  .ap-pill[data-style="island"] {
+    --ap-bg: #000000; --ap-border: transparent; --ap-text: #ffffff;
+    --ap-muted: #9ca3af; --ap-acc: #34d399; --ap-acc2: #8b5cf6;
+    border: none;
+  }
+  .ap-pill[data-style="porcelain"] {
+    --ap-bg: rgba(255, 255, 255, 0.96); --ap-border: rgba(15, 23, 42, 0.12);
+    --ap-text: #0f172a; --ap-muted: #64748b; --ap-acc: #0d9488; --ap-acc2: #0ea5e9;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+  }
+  .ap-pill[data-style="pearl"] {
+    --ap-bg: rgba(28, 30, 36, 0.92); --ap-border: rgba(255, 255, 255, 0.18);
+    --ap-text: #f4f4f5; --ap-muted: #a1a1aa; --ap-acc: #f4f4f5; --ap-acc2: #a1a1aa;
+  }
+  .ap-pill[data-style="frost_island"] {
+    --ap-bg: rgba(255, 255, 255, 0.88); --ap-border: rgba(15, 23, 42, 0.10);
+    --ap-text: #0f172a; --ap-muted: #64748b; --ap-acc: #0284c7; --ap-acc2: #14b8a6;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.15);
+    backdrop-filter: blur(12px);
+  }
+  .ap-pill[data-style="titanium"] {
+    --ap-bg: linear-gradient(180deg, #1a1e26, #0e1014); --ap-border: rgba(203, 213, 225, 0.24);
+    --ap-text: #f8fafc; --ap-muted: #94a3b8; --ap-acc: #38bdf8; --ap-acc2: #818cf8;
+    box-shadow: inset 0 1px 0 rgba(226, 232, 240, 0.34), 0 10px 28px rgba(0, 0, 0, 0.42);
+  }
+  .ap-pill[data-state="translating"] { --ap-acc: #38bdf8; }
+  .ap-pill[data-state="done"] { --ap-acc: #10b981; }
+  .ap-pill[dir="ltr"] { direction: ltr; }
+
+  /* Expanded state */
+  .ap-pill[data-state="expanded"] {
+    height: 70px;
+    width: 300px;
+    border-radius: 20px;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    padding: 10px 18px;
+    gap: 5px;
+  }
+  /* Edge-attached droplet styling */
+  .ap-pill-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .ap-ear { display: none; position: absolute; width: 18px; height: 18px; pointer-events: none; z-index: 3; }
+  .ap-ear svg { display: block; width: 100%; height: 100%; }
+  .ap-pill-wrap.edge .ap-pill { box-shadow: none; }
+  .ap-pill-wrap.edge-top .ap-pill {
+    border-top-left-radius: 0; border-top-right-radius: 0;
+    border-bottom-left-radius: 22px; border-bottom-right-radius: 22px;
+    border-top: none;
+  }
+  .ap-pill-wrap.edge-top .ap-pill[data-state="expanded"] {
+    border-bottom-left-radius: 30px; border-bottom-right-radius: 30px;
+  }
+  .ap-pill-wrap.edge-bottom .ap-pill {
+    border-bottom-left-radius: 0; border-bottom-right-radius: 0;
+    border-top-left-radius: 22px; border-top-right-radius: 22px;
+    border-bottom: none;
+  }
+  .ap-pill-wrap.edge-bottom .ap-pill[data-state="expanded"] {
+    border-top-left-radius: 30px; border-top-right-radius: 30px;
+  }
+  .ap-pill-wrap.edge-left .ap-pill {
+    border-top-left-radius: 0; border-bottom-left-radius: 0;
+    border-top-right-radius: 24px; border-bottom-right-radius: 24px;
+    border-left: none;
+  }
+  .ap-pill-wrap.edge-right .ap-pill {
+    border-top-right-radius: 0; border-bottom-right-radius: 0;
+    border-top-left-radius: 24px; border-bottom-left-radius: 24px;
+    border-right: none;
+  }
+  .ap-pill-wrap.edge-top .ap-ear,
+  .ap-pill-wrap.edge-bottom .ap-ear,
+  .ap-pill-wrap.edge-left .ap-ear,
+  .ap-pill-wrap.edge-right .ap-ear { display: block; }
+  .ap-pill-wrap.edge-top .ap-ear-a { top: 0; left: -17.5px; }
+  .ap-pill-wrap.edge-top .ap-ear-b { top: 0; right: -17.5px; transform: scaleX(-1); }
+  .ap-pill-wrap.edge-bottom .ap-ear-a { bottom: 0; left: -17.5px; transform: scaleY(-1); }
+  .ap-pill-wrap.edge-bottom .ap-ear-b { bottom: 0; right: -17.5px; transform: scale(-1, -1); }
+  .ap-pill-wrap.edge-left .ap-ear-a { left: 0; top: -17.5px; transform: rotate(90deg) scaleY(-1); }
+  .ap-pill-wrap.edge-left .ap-ear-b { left: 0; bottom: -17.5px; transform: rotate(-90deg); }
+  .ap-pill-wrap.edge-right .ap-ear-a { right: 0; top: -17.5px; transform: rotate(90deg); }
+  .ap-pill-wrap.edge-right .ap-ear-b { right: 0; bottom: -17.5px; transform: rotate(-90deg) scaleY(-1); }
+
+  /* Vertical side-edge droplet */
+  .ap-pill-wrap.vertical .ap-pill {
+    min-width: 0;
+    width: 36px;
+    height: 108px;
+    padding: 10px 0;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 8px;
+  }
+  .ap-pill-wrap.vertical .ap-pill[data-state="done"] { height: 76px; justify-content: center; }
+  .ap-pill-wrap.vertical .ap-top-row { flex-direction: column; gap: 8px; }
+  .ap-pill-wrap.vertical .ap-lbl,
+  .ap-pill-wrap.vertical .ap-chip,
+  .ap-pill-wrap.vertical .ap-preview { display: none; }
+  .ap-pill-wrap.vertical .ap-vbars { display: flex; }
+  .ap-pill-wrap.vertical .ap-vroute { display: none; }
+  .ap-pill-wrap.vertical .ap-pill[data-state="translating"] .ap-vbars { display: none; }
+  .ap-pill-wrap.vertical .ap-pill[data-state="translating"] .ap-vroute { display: flex; }
+  .ap-pill-wrap.vertical .ap-pill[data-state="done"] .ap-vbars { display: none; }
+
+  .ap-top-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+    z-index: 2;
+    width: 100%;
+  }
+  .ap-ind {
+    width: 18px; height: 18px; border-radius: 50%; flex-shrink: 0;
+    display: grid; place-items: center; position: relative;
+  }
+  .ap-orb {
+    width: 13px; height: 13px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #a5f3fc, var(--ap-acc) 55%, var(--ap-acc2));
+    box-shadow: 0 0 10px color-mix(in srgb, var(--ap-acc) 65%, transparent);
+    animation: apOrb 1.8s ease-in-out infinite;
+  }
+  .ap-pill[data-state="done"] .ap-orb {
+    width: 17px; height: 17px;
+    background: #10b981;
+    box-shadow: 0 0 10px rgba(16, 185, 129, 0.5);
+    animation: none;
+  }
+  .ap-pill[data-state="done"] .ap-orb::after {
+    content: "";
+    display: block;
+    width: 5px; height: 9px;
+    margin: 2px auto 0;
+    border: solid #fff; border-width: 0 2px 2px 0;
+    transform: rotate(42deg);
+  }
+  @keyframes apOrb { 0%,100% { transform: scale(0.92); } 50% { transform: scale(1.1); } }
+  .ap-lbl { font-size: 11px; font-weight: 600; white-space: nowrap; flex: 1; }
+  .ap-chip {
+    display: inline-flex; align-items: center; gap: 2px;
+    font-size: 9.5px; font-weight: 700; color: var(--ap-acc);
+    background: color-mix(in srgb, var(--ap-acc) 18%, transparent);
+    padding: 2px 7px; border-radius: 99px; flex-shrink: 0;
+  }
+  .ap-chip.bars { background: transparent; padding: 0; gap: 2.5px; height: 13px; }
+  .ap-chip.bars i { width: 2.4px; height: 8px; border-radius: 99px; background: var(--ap-acc); animation: apBar 0.9s ease-in-out infinite; }
+  .ap-chip.bars i:nth-child(2) { height: 12px; animation-delay: 0.14s; background: var(--ap-acc2); }
+  .ap-chip.bars i:nth-child(3) { height: 7px; animation-delay: 0.28s; }
+  .ap-chip.bars i:nth-child(4) { height: 11px; animation-delay: 0.08s; background: var(--ap-acc2); }
+  .ap-chip.bars.eq9 i { width: 2px; }
+  @keyframes apBar { 0%,100% { transform: scaleY(0.45); opacity: 0.7; } 50% { transform: scaleY(1); opacity: 1; } }
+
+  .ap-vbars { display: none; flex-direction: column; align-items: center; gap: 5px; width: 100%; }
+  .ap-vbars i { height: 3px; border-radius: 99px; background: var(--ap-acc); width: 14px; animation: apVBar 0.9s ease-in-out infinite; }
+  .ap-vbars i:nth-child(even) { background: var(--ap-acc2); }
+  .ap-vbars i:nth-child(2) { width: 20px; animation-delay: 0.1s; }
+  .ap-vbars i:nth-child(3) { width: 12px; animation-delay: 0.2s; }
+  .ap-vbars i:nth-child(4) { width: 22px; animation-delay: 0.3s; }
+  .ap-vbars i:nth-child(5) { width: 16px; animation-delay: 0.15s; }
+  .ap-vbars i:nth-child(6) { width: 19px; animation-delay: 0.25s; }
+  .ap-vbars i:nth-child(7) { width: 11px; animation-delay: 0.05s; }
+  @keyframes apVBar { 0%,100% { transform: scaleX(0.55); opacity: 0.72; } 50% { transform: scaleX(1.05); opacity: 1; } }
+  .ap-vroute { display: none; flex-direction: column; align-items: center; gap: 2px; font-size: 9px; font-weight: 700; color: var(--ap-acc); }
+
+  .ap-preview {
+    display: none;
+    font-size: 11px;
+    color: var(--ap-text);
+    opacity: 0.92;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    position: relative;
+    z-index: 2;
+  }
+  .ap-pill[data-state="expanded"] .ap-preview { display: block; }
+  .ap-pill[data-state="expanded"] .ap-chip { display: none; }
+
+  /* Motion FX inside live pill */
+  .ap-pill-fx { position: absolute; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; border-radius: inherit; }
+  .ap-pill[data-motion="aurora"] .ap-pill-fx::before {
+    content: "";
+    position: absolute;
+    inset: -30%;
+    background:
+      radial-gradient(circle at 25% 50%, color-mix(in srgb, var(--ap-acc) 36%, transparent), transparent 52%),
+      radial-gradient(circle at 75% 50%, color-mix(in srgb, var(--ap-acc2) 32%, transparent), transparent 52%);
+    animation: apAurora 3.4s ease-in-out infinite alternate;
+  }
+  @keyframes apAurora { from { transform: translateX(-14%); } to { transform: translateX(14%); } }
+  .ap-pill[data-motion="prism"]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.6px;
+    background: conic-gradient(from var(--ap-ang, 0deg), transparent 0deg, var(--ap-acc) 65deg, var(--ap-acc2) 115deg, transparent 175deg, transparent 360deg);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+    animation: apSpin 2.6s linear infinite;
+    z-index: 4;
+  }
+  @property --ap-ang { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+  @keyframes apSpin { to { --ap-ang: 360deg; } }
+  .ap-pill[data-motion="morph"][data-state="done"] { min-width: 120px; height: 32px; }
+
+  /* Transition replay classes */
+  .ap-pill.ap-re-silk { animation: apSilk 0.62s var(--ease); }
+  @keyframes apSilk { 0% { opacity: 0; transform: translateY(10px) scale(0.96); } 100% { opacity: 1; transform: none; } }
+  .ap-pill.ap-re-droplet { animation: apDrop 0.56s cubic-bezier(0.34, 1.48, 0.64, 1); }
+  @keyframes apDrop { 0% { opacity: 0; transform: scale(0.62, 0.78); } 100% { opacity: 1; transform: none; } }
+  .ap-pill.ap-re-shutter { animation: apShut 0.42s cubic-bezier(0.16, 1, 0.3, 1); }
+  @keyframes apShut { 0% { opacity: 0; transform: scaleX(0.32); } 100% { opacity: 1; transform: none; } }
+  .ap-pill.ap-re-carry { animation: apCarry 0.52s var(--ease); }
+  @keyframes apCarry { 0% { opacity: 0; transform: translateX(22px); } 100% { opacity: 1; transform: none; } }
+  .ap-pill.ap-re-focus { animation: apFocus 0.52s var(--ease); }
+  @keyframes apFocus { 0% { opacity: 0.25; transform: scale(0.92); filter: blur(4px); } 100% { opacity: 1; transform: none; filter: none; } }
+
+  /* Stage control toolbar */
+  .ap-stage-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .ap-stage-states { display: flex; align-items: center; gap: 3px; flex-wrap: nowrap; }
+  .ap-stage-sep { width: 1px; height: 14px; background: var(--divider); flex-shrink: 0; }
+  .ap-chip-btn {
+    border: 1px solid var(--divider);
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    padding: 5px 10px;
+    border-radius: 99px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .ap-chip-btn:hover { background: var(--hover-row); color: var(--text); }
+  .ap-chip-btn.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .ap-chip-btn svg { width: 13px; height: 13px; }
+  .ap-stage-right { display: flex; align-items: center; gap: 6px; }
+  .ap-bg-swatches { display: inline-flex; align-items: center; gap: 5px; padding: 3px 6px; border-radius: 99px; background: var(--seg-track); }
+  .ap-sw {
+    width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid rgba(128, 128, 128, 0.35);
+    cursor: pointer; padding: 0; transition: transform 0.14s ease, box-shadow 0.14s ease;
+  }
+  .ap-sw:hover { transform: scale(1.12); }
+  .ap-sw.active { box-shadow: 0 0 0 2px var(--group), 0 0 0 3.5px var(--accent); border-color: transparent; }
+  .ap-sw[data-bg="desktop"] { background: linear-gradient(135deg, #0d3a34, #0ea5e9); }
+  .ap-sw[data-bg="dark"] { background: #111318; }
+  .ap-sw[data-bg="light"] { background: #e8edf4; }
+  .ap-sw[data-bg="aurora"] { background: linear-gradient(135deg, #6366f1, #2dd4bf); }
+
+  /* Style badge & enhanced cards */
+  .cap-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 4px; }
+  .cap-tag {
+    font-size: 9.5px; font-weight: 600; color: var(--muted);
+    background: var(--seg-track); padding: 2px 6px; border-radius: 99px; flex-shrink: 0;
+  }
+
+  /* Animated motion micro-icons */
+  .motion-card .mot-ic.ic-aurora::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 45%, transparent), transparent);
+    animation: apAurora 2.2s ease-in-out infinite alternate;
+  }
+  .motion-card:hover .mot-ic.ic-eq i,
+  .motion-card.active .mot-ic.ic-eq i { animation: apBar 0.85s ease-in-out infinite; }
+  .motion-card .mot-ic.ic-eq i:nth-child(2) { animation-delay: 0.12s; }
+  .motion-card .mot-ic.ic-eq i:nth-child(3) { animation-delay: 0.24s; }
+  .motion-card .mot-ic.ic-eq i:nth-child(4) { animation-delay: 0.08s; }
+  .motion-card.active .mot-ic.ic-morph::after { animation: apMorphIc 1.8s var(--ease) infinite; }
+  @keyframes apMorphIc { 0%,100% { width: 14px; } 50% { width: 7px; } }
+  .motion-card.active .mot-ic.ic-prism { box-shadow: inset 0 0 0 1.6px var(--accent), 0 0 8px var(--accent-soft); }
+
+  /* Placement monitor frame */
+  .ap-pos-frame {
+    margin: 12px;
+    border-radius: 14px;
+    border: 1px solid var(--border-soft);
+    background: var(--bg);
+    padding: 4px;
+  }
+  .ap-pos-frame .pos-grid { padding: 8px; gap: 8px; }
+  .ap-pos-frame .pos-tile { padding: 9px 8px; gap: 6px; }
+  .ap-pos-frame .pos-mini { width: 52px; height: 31px; }
+  .ap-pos-frame.is-edge .pm-ml i,
+  .ap-pos-frame.is-edge .pm-mr i {
+    width: 4px; height: 15px;
+  }
+  .ap-pos-frame.is-edge .pm-tl i,
+  .ap-pos-frame.is-edge .pm-tc i,
+  .ap-pos-frame.is-edge .pm-tr i { top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
+  .ap-pos-frame.is-edge .pm-bl i,
+  .ap-pos-frame.is-edge .pm-bc i,
+  .ap-pos-frame.is-edge .pm-br i { bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+  .ap-pos-frame.is-edge .pm-ml i { left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+  .ap-pos-frame.is-edge .pm-mr i { right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+
+  /* Theme thumbnail cards (Dashboard tab) */
+  .ap-theme-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    padding: 14px;
+  }
+  @media (max-width: 600px) { .ap-theme-grid { grid-template-columns: 1fr; } }
+  .ap-theme-card {
+    border: 1px solid var(--card-ring);
+    background: transparent;
+    border-radius: 12px;
+    padding: 8px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: center;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+    transition: all 0.16s var(--ease);
+  }
+  .ap-theme-card:hover { border-color: var(--border-soft); color: var(--text); }
+  .ap-theme-card.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+    font-weight: 600;
+  }
+  .ap-thm-win {
+    width: 100%; height: 54px; border-radius: 8px; overflow: hidden;
+    display: flex; border: 1px solid rgba(128, 128, 128, 0.22);
+  }
+  .ap-thm-win .sb { width: 28%; height: 100%; }
+  .ap-thm-win .ct { flex: 1; padding: 8px; display: flex; flex-direction: column; gap: 5px; }
+  .ap-thm-win .ln { height: 5px; border-radius: 99px; width: 72%; }
+  .ap-thm-win .cd { flex: 1; border-radius: 5px; }
+  .ap-thm-light .sb { background: #e8e9ee; }
+  .ap-thm-light .ct { background: #f8f9fb; }
+  .ap-thm-light .ln { background: #cbd5e1; }
+  .ap-thm-light .cd { background: #ffffff; border: 1px solid #e2e8f0; }
+  .ap-thm-dark .sb { background: #161618; }
+  .ap-thm-dark .ct { background: #0f1014; }
+  .ap-thm-dark .ln { background: #3f3f46; }
+  .ap-thm-dark .cd { background: #1c1d22; border: 1px solid #2a2b32; }
+  .ap-thm-sys { position: relative; }
+  .ap-thm-sys .half-l { width: 50%; background: #f8f9fb; padding: 8px; display: flex; flex-direction: column; gap: 5px; }
+  .ap-thm-sys .half-d { width: 50%; background: #0f1014; padding: 8px; display: flex; flex-direction: column; gap: 5px; }
+  .ap-thm-sys .half-l .ln { background: #cbd5e1; }
+  .ap-thm-sys .half-l .cd { background: #ffffff; border: 1px solid #e2e8f0; }
+  .ap-thm-sys .half-d .ln { background: #3f3f46; }
+  .ap-thm-sys .half-d .cd { background: #1c1d22; border: 1px solid #2a2b32; }
+
+  .ap-danger-card {
+    border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
+    background: color-mix(in srgb, var(--danger) 4%, var(--group));
+  }
+  .ap-pane { display: none; }
+  .ap-pane.active { display: block; animation: apPaneIn 0.2s var(--ease); }
+  @keyframes apPaneIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ap-orb, .ap-chip.bars i, .ap-vbars i, .ap-pill[data-motion="aurora"] .ap-pill-fx::before,
+    .ap-pill[data-motion="prism"]::after, .ap-pill.ap-re-silk, .ap-pill.ap-re-droplet,
+    .ap-pill.ap-re-shutter, .ap-pill.ap-re-carry, .ap-pill.ap-re-focus { animation: none !important; }
+  }
+
   /* ===== FIRST-RUN WELCOME WIZARD ===== */
   .ob-overlay {
     position: fixed; inset: 0; z-index: 200;
@@ -1399,6 +2347,7 @@
     </div>
     <nav class="s-nav-seg" id="s-nav-seg" aria-label="Primary">
       <button type="button" class="active" data-spage="overview" data-i18n="s_nav_home"></button>
+      <button type="button" data-spage="translate" data-i18n="nav_translate"></button>
       <button type="button" data-spage="transcribe" data-i18n="s_nav_files"></button>
       <button type="button" data-spage="history" data-i18n="nav_history"></button>
     </nav>
@@ -1413,49 +2362,67 @@
   <div class="layout">
     <aside>
       <div class="brand">
-        <img src="speakdrop-logo.png" alt="SpeakDrop" />
-        <span class="brand-name" id="brand-name">SpeakDrop</span>
+        <div class="brand-left">
+          <img src="speakdrop-logo.png" alt="SpeakDrop" />
+          <span class="brand-name" id="brand-name">SpeakDrop</span>
+        </div>
+        <button type="button" class="aside-collapse-btn" id="btn-aside-collapse" aria-label="Collapse sidebar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="3" x2="9" y2="21"/><polyline points="15 9 12 12 15 15"/></svg>
+        </button>
       </div>
 
       <div class="nav-section" data-i18n="nav_sec_workspace"></div>
       <button class="nav-btn active" type="button" data-page="overview">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></svg>
-        <span data-i18n="nav_overview"></span>
+        <span class="nav-label" data-i18n="nav_overview"></span>
       </button>
       <button class="nav-btn" type="button" data-page="transcribe">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="m9.5 14.5 2.5-2.5 2.5 2.5"/></svg>
-        <span data-i18n="nav_transcribe"></span>
+        <span class="nav-label" data-i18n="nav_transcribe"></span>
+        <span class="nav-badge" id="nb-transcribe"></span>
+      </button>
+      <button class="nav-btn" type="button" data-page="translate">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>
+        <span class="nav-label" data-i18n="nav_translate"></span>
+        <span class="nav-badge" id="nb-translate" dir="ltr"></span>
       </button>
       <button class="nav-btn" type="button" data-page="history">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
-        <span data-i18n="nav_history"></span>
+        <span class="nav-label" data-i18n="nav_history"></span>
       </button>
 
       <div class="nav-section" data-i18n="nav_sec_prefs"></div>
       <button class="nav-btn" type="button" data-page="dictation">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/></svg>
-        <span data-i18n="nav_dictation"></span>
+        <span class="nav-label" data-i18n="nav_dictation"></span>
+        <span class="nav-dot warn" id="nd-dictation"></span>
       </button>
       <button class="nav-btn" type="button" data-page="appearance">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2Z"/></svg>
-        <span data-i18n="nav_appearance"></span>
+        <span class="nav-label" data-i18n="nav_appearance"></span>
       </button>
       <button class="nav-btn" type="button" data-page="polish">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="m14 6 4 4L8 20H4v-4Z"/></svg>
-        <span data-i18n="nav_polish"></span>
+        <span class="nav-label" data-i18n="nav_polish"></span>
+        <span class="nav-dot" id="nd-polish"></span>
       </button>
 
       <div class="aside-spacer"></div>
       <div class="aside-footer">
-        <button class="aside-status" type="button" id="btn-aside-status">
-          <span class="status-dot"></span>
-          <span id="aside-engine-label"></span>
-        </button>
-        <div class="aside-version">
-          <span id="aside-ver-label">v1.1.0</span>
-          <button class="link-reset" type="button" id="btn-aside-update" data-i18n="update_check"></button>
+        <div class="aside-card">
+          <button class="aside-status" type="button" id="btn-aside-status">
+            <span class="status-dot"></span>
+            <span class="aside-card-meta" id="aside-engine-label"></span>
+          </button>
+          <div class="aside-ver-row">
+            <span id="aside-ver-label" dir="ltr">v1.3.0</span>
+            <button class="aside-upd-btn" type="button" id="btn-aside-update">
+              <span class="aside-upd-dot" id="aside-upd-dot"></span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+              <span data-i18n="update_check"></span>
+            </button>
+          </div>
         </div>
-        <button class="link-reset" type="button" id="btn-aside-mode" style="align-self:flex-start;margin-top:4px;font-size:11.5px"></button>
       </div>
     </aside>
 
@@ -1477,6 +2444,7 @@
             </div>
             <div class="s-shortcut-row">
               <span class="hk-group" id="s-hotkey" dir="ltr"></span>
+              <button type="button" class="tl-dict-badge" id="s-tl-badge" dir="ltr"></button>
               <span class="s-hint" data-i18n="s_hero_hint"></span>
             </div>
             <div class="s-meta-row">
@@ -1488,6 +2456,7 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="8" rx="4"/><circle cx="9" cy="12" r="1.3"/></svg>
                 <span data-i18n="s_preview_pill"></span>
               </button>
+              <button type="button" class="tl-active-badge" id="s-tl-badge" dir="ltr"></button>
             </div>
           </div>
 
@@ -1524,8 +2493,10 @@
             <div class="ov-hero-title">
               <span data-i18n="hero_hold_lbl"></span>
               <span class="hk-group" id="ov-hotkey"></span>
+              <button type="button" class="tl-dict-badge" id="ov-tl-badge" dir="ltr"></button>
             </div>
             <div class="ov-hero-meta" id="ov-model"></div>
+            <button type="button" class="tl-active-badge" id="ov-tl-badge" dir="ltr" style="margin-top:8px"></button>
           </div>
           <button class="pill-btn" type="button" id="btn-start-dictation" data-i18n="btn_start_dict"></button>
         </div>
@@ -1642,6 +2613,7 @@
                 <button type="button" class="soft-btn" id="btn-tr-txt" aria-label="Export TXT" style="padding:4px 10px;font-size:11px">TXT</button>
                 <button type="button" class="soft-btn" id="btn-tr-srt" aria-label="Export SRT" style="padding:4px 10px;font-size:11px">SRT</button>
                 <button type="button" class="soft-btn" id="btn-tr-vtt" aria-label="Export VTT" style="padding:4px 10px;font-size:11px">VTT</button>
+                <button type="button" class="soft-btn" id="btn-tr-to-translate" data-i18n="tl_send_btn" style="padding:4px 10px;font-size:11px"></button>
               </div>
             </div>
             <div class="tr-viewer-scroll" id="tr-viewer-body"></div>
@@ -1651,74 +2623,192 @@
 
       <!-- APPEARANCE -->
       <section class="page" id="page-appearance">
-        <h2 class="page-title" data-i18n="nav_appearance"></h2>
-        <p class="page-sub" data-i18n="appearance_sub"></p>
+        <div class="ap-head">
+          <div>
+            <h2 class="page-title" data-i18n="nav_appearance"></h2>
+            <p class="page-sub" data-i18n="appearance_sub"></p>
+          </div>
+          <button class="ap-preview-cta" type="button" id="btn-preview-app">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            <span data-i18n="btn_preview_pill"></span>
+          </button>
+        </div>
 
-        <div class="group-label first" data-i18n="dashboard_theme"></div>
-        <div class="group">
-          <div class="g-row g-row-wrap">
-            <span class="row-title" data-i18n="lbl_theme"></span>
-            <div class="seg" id="seg-theme">
-              <button type="button" data-val="light"><svg class="theme-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><span data-i18n="theme_light"></span></button>
-              <button type="button" data-val="dark"><svg class="theme-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><span data-i18n="theme_dark"></span></button>
-              <button type="button" data-val="system"><svg class="theme-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><span data-i18n="theme_system"></span></button>
-            </div>
-          </div>
-          <div class="g-row lang-row">
-            <span class="row-title" data-i18n="lbl_ui_lang"></span>
-            <div class="seg seg-lang" id="seg-lang">
-              <button type="button" data-val="fa" lang="fa">فارسی</button>
-              <button type="button" data-val="en" lang="en">English</button>
-              <button type="button" data-val="ar" lang="ar">العربية</button>
-              <button type="button" data-val="ru" lang="ru">Русский</button>
-              <button type="button" data-val="de" lang="de">Deutsch</button>
-            </div>
-          </div>
-          <div class="g-row g-row-wrap">
-            <div class="row-meta">
-              <span class="row-title" data-i18n="lbl_ui_mode"></span>
-              <span class="row-sub" data-i18n="ui_mode_sub"></span>
-            </div>
-            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-              <div class="seg" id="seg-ui-mode">
-                <button type="button" data-val="simple" data-i18n="mode_simple"></button>
-                <button type="button" data-val="advanced" data-i18n="mode_advanced"></button>
+        <div class="ap-tabs" id="ap-tabs" role="tablist">
+          <button type="button" class="ap-tab active" data-ap-tab="capsule" role="tab" aria-selected="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="8" rx="4"/><circle cx="9" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg>
+            <span data-i18n="ap_tab_capsule"></span>
+          </button>
+          <button type="button" class="ap-tab" data-ap-tab="placement" role="tab" aria-selected="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            <span data-i18n="ap_tab_placement"></span>
+          </button>
+          <button type="button" class="ap-tab" data-ap-tab="dashboard" role="tab" aria-selected="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+            <span data-i18n="ap_tab_dashboard"></span>
+          </button>
+        </div>
+
+        <!-- LIVE CAPSULE STAGE (Hero close-up on Capsule tab; 16:9 monitor on Placement tab) -->
+        <div id="ap-stage-host-capsule">
+          <div class="ap-stage" id="ap-stage">
+            <div class="ap-monitor" id="ap-monitor" data-bg="desktop">
+              <div class="ap-taskbar" aria-hidden="true"></div>
+              <div class="ap-pill-anchor" id="ap-pill-anchor">
+                <div class="ap-pill-wrap" id="ap-pill-wrap">
+                  <span class="ap-ear ap-ear-a" aria-hidden="true"><svg viewBox="0 0 18 18" shape-rendering="geometricPrecision"><path id="ap-ear-path-a" d="M0 0 H18 V18 C18 8.06 9.94 0 0 0 Z" fill="rgba(18,22,30,0.92)"/></svg></span>
+                  <div class="ap-pill" id="ap-live-pill" data-style="obsidian" data-motion="bloom" data-state="listening">
+                    <div class="ap-pill-fx" aria-hidden="true"></div>
+                    <div class="ap-top-row">
+                      <span class="ap-ind"><span class="ap-orb"></span></span>
+                      <span class="ap-lbl" id="ap-pill-lbl"></span>
+                      <span class="ap-chip" id="ap-pill-chip"></span>
+                    </div>
+                    <div class="ap-vbars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                    <div class="ap-vroute" id="ap-pill-vroute" aria-hidden="true"><span>FA</span><span>↓</span><span>EN</span></div>
+                    <div class="ap-preview" id="ap-pill-preview"></div>
+                  </div>
+                  <span class="ap-ear ap-ear-b" aria-hidden="true"><svg viewBox="0 0 18 18" shape-rendering="geometricPrecision"><path id="ap-ear-path-b" d="M0 0 H18 V18 C18 8.06 9.94 0 0 0 Z" fill="rgba(18,22,30,0.92)"/></svg></span>
+                </div>
               </div>
-              <button type="button" class="link-reset" id="btn-open-wizard" data-i18n="btn_setup_guide"></button>
+            </div>
+            <div class="ap-bg-swatches" id="ap-bg-swatches" role="group">
+              <button type="button" class="ap-sw active" data-bg="desktop"></button>
+              <button type="button" class="ap-sw" data-bg="dark"></button>
+              <button type="button" class="ap-sw" data-bg="light"></button>
+              <button type="button" class="ap-sw" data-bg="aurora"></button>
+            </div>
+            <div class="ap-stage-bar">
+              <div class="ap-stage-states" id="ap-state-chips">
+                <button type="button" class="ap-chip-btn active" data-st="listening" data-i18n="ap_stage_listen"></button>
+                <button type="button" class="ap-chip-btn" data-st="expanded" data-i18n="ap_stage_expanded"></button>
+                <button type="button" class="ap-chip-btn" data-st="translating" data-i18n="ap_stage_translate"></button>
+                <button type="button" class="ap-chip-btn" data-st="done" data-i18n="ap_stage_done"></button>
+              </div>
+              <span class="ap-stage-sep" aria-hidden="true"></span>
+              <button type="button" class="ap-chip-btn" id="ap-btn-replay" title="Replay">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                <span data-i18n="ap_stage_replay"></span>
+              </button>
             </div>
           </div>
         </div>
 
-        <div class="group-label section-head">
-          <span data-i18n="lbl_pill_style"></span>
-          <button class="soft-btn" type="button" id="btn-preview-app" data-i18n="btn_preview_pill"></button>
-        </div>
-        <div class="capsule-grid" id="style-grid"></div>
+        <!-- TAB 1: CAPSULE -->
+        <div class="ap-pane active" id="ap-tab-capsule" role="tabpanel">
+          <div class="group-label first" data-i18n="lbl_pill_style"></div>
+          <div class="capsule-grid" id="style-grid"></div>
 
-        <div class="group-label" data-i18n="lbl_position"></div>
-        <div class="group">
-          <div class="pos-grid" id="pos-grid">
-            <button type="button" class="pos-tile" data-pos="top-left"><span class="pos-mini pm-tl"><i></i></span><span dir="auto" data-i18n="pos_top_left"></span></button>
-            <button type="button" class="pos-tile" data-pos="top-center"><span class="pos-mini pm-tc"><i></i></span><span dir="auto" data-i18n="pos_top_center"></span></button>
-            <button type="button" class="pos-tile" data-pos="top-right"><span class="pos-mini pm-tr"><i></i></span><span dir="auto" data-i18n="pos_top_right"></span></button>
-            <button type="button" class="pos-tile" data-pos="bottom-left"><span class="pos-mini pm-bl"><i></i></span><span dir="auto" data-i18n="pos_bottom_left"></span></button>
-            <button type="button" class="pos-tile" data-pos="bottom-center"><span class="pos-mini pm-bc"><i></i></span><span dir="auto" data-i18n="pos_bottom_center"></span></button>
-            <button type="button" class="pos-tile" data-pos="bottom-right"><span class="pos-mini pm-br"><i></i></span><span dir="auto" data-i18n="pos_bottom_right"></span></button>
-          </div>
-          <div class="pos-bar-foot" id="pos-custom-bar" style="display:none">
-            <span data-i18n="pos_custom"></span>
-            <button type="button" class="link-reset" id="btn-reset-pos" data-i18n="pos_reset"></button>
-          </div>
+          <div class="group-label" data-i18n="lbl_pill_motion"></div>
+          <div class="motion-grid" id="motion-grid"></div>
+
+          <div class="group-label" data-i18n="lbl_pill_transition"></div>
+          <div class="motion-grid" id="transition-grid"></div>
         </div>
 
-        <div class="group-label" data-i18n="sec_data"></div>
-        <div class="group">
-          <div class="g-row g-row-wrap">
-            <div class="row-meta">
-              <span class="row-title" data-i18n="lbl_reset_data"></span>
-              <span class="row-sub" data-i18n="reset_data_sub"></span>
+        <!-- TAB 2: PLACEMENT -->
+        <div class="ap-pane" id="ap-tab-placement" role="tabpanel">
+          <div class="ap-place-split">
+            <div id="ap-stage-host-placement"></div>
+            <div>
+              <div class="group-label first" data-i18n="lbl_position"></div>
+              <div class="group">
+                <div class="g-row g-row-wrap">
+                  <div class="row-meta">
+                    <span class="row-title" data-i18n="lbl_edge_attach"></span>
+                    <span class="row-sub" data-i18n="edge_attach_sub"></span>
+                  </div>
+                  <div class="seg" id="seg-edge-attach">
+                    <button type="button" data-val="0" data-i18n="attach_float"></button>
+                    <button type="button" data-val="1" data-i18n="attach_edge"></button>
+                  </div>
+                </div>
+                <div class="g-row g-row-wrap">
+                  <div class="row-meta">
+                    <span class="row-title" data-i18n="lbl_respect_taskbar"></span>
+                    <span class="row-sub" data-i18n="respect_taskbar_sub"></span>
+                  </div>
+                  <div class="seg" id="seg-respect-tb">
+                    <button type="button" data-val="1" data-i18n="tb_include"></button>
+                    <button type="button" data-val="0" data-i18n="tb_ignore"></button>
+                  </div>
+                </div>
+                <div class="ap-pos-frame" id="ap-pos-frame">
+                  <div class="pos-grid" id="pos-grid">
+                    <button type="button" class="pos-tile" data-pos="top-left"><span class="pos-mini pm-tl"><i></i></span><span dir="auto" data-i18n="pos_top_left"></span></button>
+                    <button type="button" class="pos-tile" data-pos="top-center"><span class="pos-mini pm-tc"><i></i></span><span dir="auto" data-i18n="pos_top_center"></span></button>
+                    <button type="button" class="pos-tile" data-pos="top-right"><span class="pos-mini pm-tr"><i></i></span><span dir="auto" data-i18n="pos_top_right"></span></button>
+                    <button type="button" class="pos-tile" data-pos="middle-left"><span class="pos-mini pm-ml"><i></i></span><span dir="auto" data-i18n="pos_middle_left"></span></button>
+                    <div class="pos-center-cell" aria-hidden="true">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                    </div>
+                    <button type="button" class="pos-tile" data-pos="middle-right"><span class="pos-mini pm-mr"><i></i></span><span dir="auto" data-i18n="pos_middle_right"></span></button>
+                    <button type="button" class="pos-tile" data-pos="bottom-left"><span class="pos-mini pm-bl"><i></i></span><span dir="auto" data-i18n="pos_bottom_left"></span></button>
+                    <button type="button" class="pos-tile" data-pos="bottom-center"><span class="pos-mini pm-bc"><i></i></span><span dir="auto" data-i18n="pos_bottom_center"></span></button>
+                    <button type="button" class="pos-tile" data-pos="bottom-right"><span class="pos-mini pm-br"><i></i></span><span dir="auto" data-i18n="pos_bottom_right"></span></button>
+                  </div>
+                </div>
+                <div class="pos-bar-foot" id="pos-custom-bar" style="display:none">
+                  <span data-i18n="pos_custom"></span>
+                  <button type="button" class="link-reset" id="btn-reset-pos" data-i18n="pos_reset"></button>
+                </div>
+              </div>
             </div>
-            <button type="button" class="danger-btn" id="btn-reset-data" data-i18n="btn_reset_data"></button>
+          </div>
+        </div>
+
+        <!-- TAB 3: DASHBOARD & DATA -->
+        <div class="ap-pane" id="ap-tab-dashboard" role="tabpanel">
+          <div class="group-label first" data-i18n="dashboard_theme"></div>
+          <div class="group">
+            <div class="ap-theme-grid" id="seg-theme">
+              <button type="button" class="ap-theme-card" data-val="light">
+                <span class="ap-thm-win ap-thm-light"><span class="sb"></span><span class="ct"><span class="ln"></span><span class="cd"></span></span></span>
+                <span data-i18n="theme_light"></span>
+              </button>
+              <button type="button" class="ap-theme-card" data-val="dark">
+                <span class="ap-thm-win ap-thm-dark"><span class="sb"></span><span class="ct"><span class="ln"></span><span class="cd"></span></span></span>
+                <span data-i18n="theme_dark"></span>
+              </button>
+              <button type="button" class="ap-theme-card" data-val="system">
+                <span class="ap-thm-win ap-thm-sys"><span class="half-l"><span class="ln"></span><span class="cd"></span></span><span class="half-d"><span class="ln"></span><span class="cd"></span></span></span>
+                <span data-i18n="theme_system"></span>
+              </button>
+            </div>
+            <div class="g-row lang-row">
+              <span class="row-title" data-i18n="lbl_ui_lang"></span>
+              <div class="seg seg-lang" id="seg-lang">
+                <button type="button" data-val="fa" lang="fa">فارسی</button>
+                <button type="button" data-val="en" lang="en">English</button>
+                <button type="button" data-val="ar" lang="ar">العربية</button>
+                <button type="button" data-val="ru" lang="ru">Русский</button>
+                <button type="button" data-val="de" lang="de">Deutsch</button>
+              </div>
+            </div>
+            <div class="g-row g-row-wrap">
+              <div class="row-meta">
+                <span class="row-title" data-i18n="lbl_ui_mode"></span>
+                <span class="row-sub" data-i18n="ui_mode_sub"></span>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                <div class="seg" id="seg-ui-mode">
+                  <button type="button" data-val="simple" data-i18n="mode_simple"></button>
+                  <button type="button" data-val="advanced" data-i18n="mode_advanced"></button>
+                </div>
+                <button type="button" class="link-reset" id="btn-open-wizard" data-i18n="btn_setup_guide"></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="group-label" data-i18n="sec_data"></div>
+          <div class="group ap-danger-card">
+            <div class="g-row g-row-wrap">
+              <div class="row-meta">
+                <span class="row-title" data-i18n="lbl_reset_data"></span>
+                <span class="row-sub" data-i18n="reset_data_sub"></span>
+              </div>
+              <button type="button" class="danger-btn" id="btn-reset-data" data-i18n="btn_reset_data"></button>
+            </div>
           </div>
         </div>
       </section>
@@ -1797,7 +2887,7 @@
         </div>
 
         <div class="group-label" data-i18n="sec_behavior"></div>
-        <div class="group">
+        <div class="group" style="overflow:visible">
           <div class="g-row">
             <div class="row-meta"><span class="row-title" data-i18n="chk_auto_paste"></span><span class="row-sub" data-i18n="auto_paste_sub"></span></div>
             <button type="button" class="switch" role="switch" id="sw-paste"></button>
@@ -1810,7 +2900,120 @@
             <div class="row-meta"><span class="row-title" data-i18n="chk_startup"></span><span class="row-sub" data-i18n="startup_sub"></span></div>
             <button type="button" class="switch" role="switch" id="sw-startup"></button>
           </div>
+          <div class="g-row g-row-wrap">
+            <div class="row-meta">
+              <span class="row-title" data-i18n="chk_tl_dict"></span>
+              <span class="row-sub" data-i18n="tl_dict_sub"></span>
+            </div>
+            <button type="button" class="switch" role="switch" id="sw-tl-dict"></button>
+          </div>
+          <div class="g-row g-row-sub tl-dict-sub" id="tl-dict-subrow">
+            <div class="tl-dict-route">
+              <div class="dd-wrap" id="tld-src-dd">
+                <button type="button" class="dd-trigger" id="tld-src-btn" aria-haspopup="listbox" aria-expanded="false">
+                  <span id="tld-src-text">—</span>
+                  <svg class="dd-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <div class="dd-menu" id="tld-src-menu" role="listbox" style="max-height:220px;overflow-y:auto"></div>
+              </div>
+              <button type="button" class="tl-swap" id="btn-tld-swap" style="width:30px;height:30px" aria-label="Swap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+              </button>
+              <div class="dd-wrap" id="tld-tgt-dd">
+                <button type="button" class="dd-trigger" id="tld-tgt-btn" aria-haspopup="listbox" aria-expanded="false">
+                  <span id="tld-tgt-text">—</span>
+                  <svg class="dd-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <div class="dd-menu" id="tld-tgt-menu" role="listbox" style="max-height:220px;overflow-y:auto"></div>
+              </div>
+            </div>
+            <div class="tl-dict-status" id="tl-dict-status">
+              <span id="tl-dict-status-text"></span>
+              <button type="button" class="soft-btn" id="btn-tld-dl" data-i18n="btn_download" style="display:none;padding:3px 10px;font-size:11px"></button>
+            </div>
+          </div>
         </div>
+      </section>
+
+      <!-- TRANSLATE (OPTIONAL, LOCAL) -->
+      <section class="page" id="page-translate">
+        <div class="page-head">
+          <div>
+            <h2 class="page-title" data-i18n="nav_translate"></h2>
+            <p class="page-sub" data-i18n="tl_sub"></p>
+          </div>
+          <span class="tl-offline-badge"><i></i><span data-i18n="tl_offline_badge"></span></span>
+        </div>
+
+        <div class="tl-bar">
+          <div class="dd-wrap" id="tl-src-dd">
+            <button type="button" class="dd-trigger" id="tl-src-btn" aria-haspopup="listbox" aria-expanded="false">
+              <span id="tl-src-text">—</span>
+              <svg class="dd-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="dd-menu" id="tl-src-menu" role="listbox" style="max-height:260px;overflow-y:auto"></div>
+          </div>
+          <button type="button" class="tl-swap" id="btn-tl-swap" aria-label="Swap languages">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+          </button>
+          <div class="dd-wrap" id="tl-tgt-dd">
+            <button type="button" class="dd-trigger" id="tl-tgt-btn" aria-haspopup="listbox" aria-expanded="false">
+              <span id="tl-tgt-text">—</span>
+              <svg class="dd-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="dd-menu" id="tl-tgt-menu" role="listbox" style="max-height:260px;overflow-y:auto"></div>
+          </div>
+          <button type="button" class="pill-btn" id="btn-tl-run" data-i18n="tl_btn"></button>
+        </div>
+
+        <div class="tl-dl-card" id="tl-dl-card">
+          <div class="row-meta" style="flex:1;min-width:180px">
+            <span class="row-title" id="tl-dl-title"></span>
+            <span class="row-sub" id="tl-dl-sub"></span>
+            <div class="progress-wrap" id="tl-dl-prog-wrap" style="margin-top:6px">
+              <div class="progress-track"><div class="progress-fill" id="tl-dl-prog-fill"></div></div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <button type="button" class="soft-btn" id="btn-tl-dl-cancel" data-i18n="tr_cancel_btn" style="display:none"></button>
+            <button type="button" class="pill-btn" id="btn-tl-dl-go" data-i18n="btn_download"></button>
+          </div>
+        </div>
+
+        <div class="tl-panes">
+          <div class="tl-pane">
+            <div class="tl-pane-head">
+              <span data-i18n="tl_src_lbl"></span>
+              <div style="display:flex;align-items:center;gap:10px">
+                <button type="button" class="link-reset" id="btn-tl-auto" style="font-size:11px;display:inline-flex;align-items:center;gap:5px"></button>
+                <button type="button" class="link-reset" id="btn-tl-clear" data-i18n="tl_clear_btn"></button>
+              </div>
+            </div>
+            <textarea class="tl-textarea" id="tl-input" dir="auto"></textarea>
+            <div class="tl-pane-foot">
+              <span id="tl-char-count">0</span>
+              <div class="seg adv-only" id="seg-tl-formality" style="padding:2px">
+                <button type="button" data-val="0" data-i18n="tl_fmt_auto" style="padding:2px 8px;font-size:10.5px"></button>
+                <button type="button" data-val="2" data-i18n="tl_fmt_inf" style="padding:2px 8px;font-size:10.5px"></button>
+                <button type="button" data-val="4" data-i18n="tl_fmt_for" style="padding:2px 8px;font-size:10.5px"></button>
+              </div>
+            </div>
+          </div>
+          <div class="tl-pane">
+            <div class="tl-pane-head">
+              <span data-i18n="tl_tgt_lbl"></span>
+              <span id="tl-ms-lbl" style="font-weight:500"></span>
+            </div>
+            <div class="tl-output empty" id="tl-output" dir="auto"></div>
+            <div class="tl-pane-foot">
+              <span data-i18n="tl_license_note" style="opacity:0.75"></span>
+              <button type="button" class="soft-btn" id="btn-tl-copy" data-i18n="tt_copy" style="padding:3px 10px;font-size:11px"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="group-label adv-only" data-i18n="tl_packs_lbl"></div>
+        <div class="group adv-only" id="tl-packs-list"></div>
       </section>
 
       <!-- HISTORY -->
@@ -1922,6 +3125,28 @@
       <div class="s-sheet-sec">
         <span class="s-sheet-lbl" data-i18n="lbl_pill_style"></span>
         <div class="ob-mini-caps" id="s-style-grid"></div>
+      </div>
+      <div class="s-sheet-sec">
+        <span class="s-sheet-lbl" data-i18n="lbl_pill_motion"></span>
+        <div class="seg" id="s-motion-seg" style="width:100%;flex-wrap:wrap"></div>
+      </div>
+      <div class="s-sheet-sec">
+        <span class="s-sheet-lbl" data-i18n="lbl_pill_transition"></span>
+        <div class="seg" id="s-transition-seg" style="width:100%;flex-wrap:wrap"></div>
+      </div>
+      <div class="s-sheet-sec">
+        <span class="s-sheet-lbl" data-i18n="lbl_edge_attach"></span>
+        <div class="seg" id="s-edge-seg" style="width:100%">
+          <button type="button" data-val="0" data-i18n="attach_float" style="flex:1"></button>
+          <button type="button" data-val="1" data-i18n="attach_edge" style="flex:1"></button>
+        </div>
+      </div>
+      <div class="s-sheet-sec">
+        <span class="s-sheet-lbl" data-i18n="lbl_respect_taskbar"></span>
+        <div class="seg" id="s-tb-seg" style="width:100%">
+          <button type="button" data-val="1" data-i18n="tb_include" style="flex:1"></button>
+          <button type="button" data-val="0" data-i18n="tb_ignore" style="flex:1"></button>
+        </div>
       </div>
       <div class="s-sheet-sec">
         <span class="s-sheet-lbl" data-i18n="update_lbl"></span>
@@ -2071,6 +3296,7 @@ const I18N = {
     polish_test_empty: "نتیجه‌ی اصلاح‌شده اینجا نمایش داده می‌شود.",
     polish_added: "قانون اضافه شد",
     pos_top_left: "بالا چپ", pos_top_center: "بالا وسط", pos_top_right: "بالا راست",
+    pos_middle_left: "وسط چپ", pos_middle_right: "وسط راست",
     pos_bottom_left: "پایین چپ", pos_bottom_center: "پایین وسط", pos_bottom_right: "پایین راست",
     pos_custom: "موقعیت سفارشی", pos_reset: "بازنشانی",
     file_drop_lbl: "تبدیل فایل صوتی و ویدیویی",
@@ -2159,6 +3385,45 @@ const I18N = {
     s_preview_pill: "پیش‌نمایش کپسول", s_drop_title: "فایل صوتی یا ویدیویی دارید؟ اینجا رها کنید",
     s_settings_title: "تنظیمات", s_more_dict: "میکروفون و کلید", s_more_capsule: "شکل و جای کپسول",
     s_now: "همین الان", s_min_ago: "دقیقه پیش", s_hr_ago: "ساعت پیش", s_yesterday: "دیروز",
+    nav_translate: "ترجمه", tl_sub: "ترجمه کاملاً آفلاین و خصوصی روی دستگاه شما (اختیاری)",
+    tl_offline_badge: "آفلاین · روی دستگاه", tl_btn: "ترجمه کن", tl_translating: "در حال ترجمه...",
+    tl_src_lbl: "متن اصلی", tl_tgt_lbl: "ترجمه", tl_input_ph: "متن خود را اینجا بنویسید یا پیست کنید...",
+    tl_out_empty: "ترجمه اینجا نمایش داده می‌شود.", tl_clear_btn: "پاک کردن",
+    tl_dl_needed: "برای ترجمه این زبان‌ها نیاز به دانلود بسته‌ی آفلاین است",
+    tl_dl_sub_pair: "یک بار دانلود می‌شود و بدون اینترنت کار می‌کند",
+    tl_dl_done: "بسته ترجمه آماده است", tl_send_btn: "ترجمه",
+    tl_license_note: "TinyTranslate · Apache-2.0", tl_packs_lbl: "بسته‌های زبان ترجمه",
+    tl_fmt_auto: "خودکار", tl_fmt_inf: "محاوره‌ای", tl_fmt_for: "رسمی",
+    chk_tl_dict: "ترجمه خودکار حین دیکته",
+    tl_dict_sub: "اختیاری — پس از تبدیل صدا، متن پیش از درج به‌صورت آفلاین ترجمه می‌شود",
+    tl_del_confirm: "حذف؟",
+    tl_auto_on: "خودکار: روشن", tl_auto_off: "خودکار: خاموش",
+    tl_dict_ready: "آماده · آفلاین", tl_dict_same: "زبان مبدا و مقصد یکی است — یکی را تغییر دهید.",
+    lbl_pill_motion: "انیمیشن کپسول",
+    mot_bloom: "Liquid Bloom", mot_bloom_sub: "قطره‌ای و جهش‌دار",
+    mot_aurora: "Aurora Ribbon", mot_aurora_sub: "امواج ابریشمی",
+    mot_eq: "Harmonic EQ", mot_eq_sub: "۹ میله دقیق با Peak",
+    mot_prism: "Magnetic Prism", mot_prism_sub: "پرتو نور چرخان",
+    mot_morph: "Kinetic Morph", mot_morph_sub: "تغییر شکل هوشمند",
+    lbl_pill_transition: "ترنزیشن کپسول (ورود، تغییر حالت و خروج)",
+    trn_silk: "Silk Drift", trn_silk_sub: "نرم و بخارمانند",
+    trn_droplet: "Droplet Snap", trn_droplet_sub: "قطره‌ای با جهش",
+    trn_shutter: "Aperture Shutter", trn_shutter_sub: "باز شدن شاتری از مرکز",
+    trn_carry: "Fluid Carry", trn_carry_sub: "اینرسی جهت‌دار",
+    trn_focus: "Focus Pulse", trn_focus_sub: "فوکوس نوری درجا",
+    lbl_edge_attach: "نوع قرارگیری کپسول",
+    edge_attach_sub: "در حالت قطره چسبیده، کپسول مثل یک قطره زنده از لبه مانیتور یا تسکبار جدا می‌شود.",
+    attach_float: "شناور", attach_edge: "قطره چسبیده به لبه",
+    lbl_respect_taskbar: "محاسبه فضای تسکبار",
+    respect_taskbar_sub: "برای تسکبار در هر طرف (پایین، بالا، راست یا چپ)، مرکز و لبه را بر اساس فضای آزاد تنظیم می‌کند.",
+    tb_include: "با تسکبار", tb_ignore: "کل مانیتور",
+    ap_tab_capsule: "کپسول", ap_tab_placement: "مکان و رفتار", ap_tab_dashboard: "داشبورد و داده",
+    ap_stage_listen: "گوش دادن", ap_stage_expanded: "با متن", ap_stage_translate: "ترجمه", ap_stage_done: "انجام شد",
+    ap_stage_replay: "بازپخش", ap_badge_dark: "تیره", ap_badge_light: "روشن",
+    ap_bg_desktop: "والپیپر دسکتاپ", ap_bg_dark: "تیره", ap_bg_light: "روشن", ap_bg_aurora: "گرادیان",
+    ap_sample_text: "سلام، چطوری؟ امروز ساعت ۳ جلسه داریم.",
+    ap_listening_lbl: "در حال گوش دادن...", ap_translating_lbl: "در حال ترجمه...", ap_done_lbl: "درج شد",
+    tl_same_warn: "زبان مبدا و مقصد یکی است", tl_ready_short: "آماده · آفلاین",
   },
   en: {
     dir: "ltr",
@@ -2203,6 +3468,7 @@ const I18N = {
     polish_test_empty: "Transformed output appears here.",
     polish_added: "Rule added",
     pos_top_left: "Top left", pos_top_center: "Top center", pos_top_right: "Top right",
+    pos_middle_left: "Middle left", pos_middle_right: "Middle right",
     pos_bottom_left: "Bottom left", pos_bottom_center: "Bottom center", pos_bottom_right: "Bottom right",
     pos_custom: "Custom position", pos_reset: "Reset",
     file_drop_lbl: "Transcribe media file",
@@ -2291,6 +3557,45 @@ const I18N = {
     s_preview_pill: "Preview capsule", s_drop_title: "Have an audio or video file? Drop it here",
     s_settings_title: "Settings", s_more_dict: "Mic & shortcut", s_more_capsule: "Capsule & placement",
     s_now: "Just now", s_min_ago: "min ago", s_hr_ago: "hr ago", s_yesterday: "Yesterday",
+    nav_translate: "Translate", tl_sub: "Private, offline on-device translation (optional)",
+    tl_offline_badge: "Offline · On-device", tl_btn: "Translate", tl_translating: "Translating...",
+    tl_src_lbl: "Source text", tl_tgt_lbl: "Translation", tl_input_ph: "Type or paste text to translate...",
+    tl_out_empty: "Translation appears here.", tl_clear_btn: "Clear",
+    tl_dl_needed: "Offline language pack needed for this pair",
+    tl_dl_sub_pair: "Downloaded once, then works completely offline",
+    tl_dl_done: "Translation pack ready", tl_send_btn: "Translate",
+    tl_license_note: "TinyTranslate · Apache-2.0", tl_packs_lbl: "Translation language packs",
+    tl_fmt_auto: "Auto", tl_fmt_inf: "Casual", tl_fmt_for: "Formal",
+    chk_tl_dict: "Auto-translate during dictation",
+    tl_dict_sub: "Optional — translates dictated text offline before inserting it",
+    tl_del_confirm: "Delete?",
+    tl_auto_on: "Auto: On", tl_auto_off: "Auto: Off",
+    tl_dict_ready: "Ready · Offline", tl_dict_same: "Source and target are the same — pick another language.",
+    lbl_pill_motion: "Capsule animation",
+    mot_bloom: "Liquid Bloom", mot_bloom_sub: "Droplet & jelly",
+    mot_aurora: "Aurora Ribbon", mot_aurora_sub: "Silk wave strands",
+    mot_eq: "Harmonic EQ", mot_eq_sub: "9 precision bars",
+    mot_prism: "Magnetic Prism", mot_prism_sub: "Orbiting beam",
+    mot_morph: "Kinetic Morph", mot_morph_sub: "Shape-shifting",
+    lbl_pill_transition: "Capsule transition (enter, morph & exit)",
+    trn_silk: "Silk Drift", trn_silk_sub: "Calm vapor drift",
+    trn_droplet: "Droplet Snap", trn_droplet_sub: "Elastic droplet pop",
+    trn_shutter: "Aperture Shutter", trn_shutter_sub: "Crisp center slit",
+    trn_carry: "Fluid Carry", trn_carry_sub: "Inertia push-slide",
+    trn_focus: "Focus Pulse", trn_focus_sub: "In-place lens focus",
+    lbl_edge_attach: "Capsule attachment",
+    edge_attach_sub: "Fuse the capsule to the monitor edge like a living liquid droplet.",
+    attach_float: "Floating", attach_edge: "Edge droplet",
+    lbl_respect_taskbar: "Taskbar offset",
+    respect_taskbar_sub: "Works for taskbar on bottom, top, left, or right.",
+    tb_include: "Respect taskbar", tb_ignore: "Full screen",
+    ap_tab_capsule: "Capsule", ap_tab_placement: "Placement", ap_tab_dashboard: "Dashboard & Data",
+    ap_stage_listen: "Listening", ap_stage_expanded: "With text", ap_stage_translate: "Translate", ap_stage_done: "Done",
+    ap_stage_replay: "Replay", ap_badge_dark: "Dark", ap_badge_light: "Light",
+    ap_bg_desktop: "My wallpaper", ap_bg_dark: "Dark", ap_bg_light: "Light", ap_bg_aurora: "Gradient",
+    ap_sample_text: "Hello! Let's catch up today at 3 PM.",
+    ap_listening_lbl: "Listening...", ap_translating_lbl: "Translating...", ap_done_lbl: "Inserted",
+    tl_same_warn: "Source & target match", tl_ready_short: "Ready · Offline",
   },
   ar: {
     dir: "rtl",
@@ -2329,6 +3634,7 @@ const I18N = {
     polish_test_lbl: "اختبار مباشر", polish_test_ph: "اكتب جملة تجريبية...",
     polish_test_empty: "ستظهر النتيجة هنا.", polish_added: "تمت إضافة القاعدة",
     pos_top_left: "أعلى اليسار", pos_top_center: "أعلى الوسط", pos_top_right: "أعلى اليمين",
+    pos_middle_left: "وسط اليسار", pos_middle_right: "وسط اليمين",
     pos_bottom_left: "أسفل اليسار", pos_bottom_center: "أسفل الوسط", pos_bottom_right: "أسفل اليمين",
     pos_custom: "موضع مخصص", pos_reset: "إعادة ضبط",
     file_drop_lbl: "تحويل ملف صوتي أو فيديو",
@@ -2417,6 +3723,45 @@ const I18N = {
     s_preview_pill: "معاينة الكبسولة", s_drop_title: "هل لديك ملف صوتي أو فيديو؟ أسقطه هنا",
     s_settings_title: "الإعدادات", s_more_dict: "الميكروفون والاختصار", s_more_capsule: "الكبسولة والموضع",
     s_now: "الآن", s_min_ago: "دقيقة مضت", s_hr_ago: "ساعة مضت", s_yesterday: "أمس",
+    nav_translate: "ترجمة", tl_sub: "ترجمة خاصة بدون إنترنت على جهازك (اختيارية)",
+    tl_offline_badge: "دون إنترنت", tl_btn: "ترجم", tl_translating: "جاري الترجمة...",
+    tl_src_lbl: "النص الأصلي", tl_tgt_lbl: "الترجمة", tl_input_ph: "اكتب أو الصق النص هنا...",
+    tl_out_empty: "ستظهر الترجمة هنا.", tl_clear_btn: "مسح",
+    tl_dl_needed: "تحتاج هذه اللغات إلى تنزيل حزمة الترجمة",
+    tl_dl_sub_pair: "تُنزَّل مرة واحدة وتعمل دون اتصال",
+    tl_dl_done: "حزمة الترجمة جاهزة", tl_send_btn: "ترجمة",
+    tl_license_note: "TinyTranslate · Apache-2.0", tl_packs_lbl: "حزم لغات الترجمة",
+    tl_fmt_auto: "تلقائي", tl_fmt_inf: "ودي", tl_fmt_for: "رسمي",
+    chk_tl_dict: "ترجمة تلقائية أثناء الإملاء",
+    tl_dict_sub: "اختياري — يترجم النص دون إنترنت قبل إدراجه",
+    tl_del_confirm: "حذف؟",
+    tl_auto_on: "تلقائي: مفعّل", tl_auto_off: "تلقائي: متوقف",
+    tl_dict_ready: "جاهز · دون إنترنت", tl_dict_same: "اللغة المصدر والهدف متطابقتان.",
+    lbl_pill_motion: "حركة الكبسولة",
+    mot_bloom: "Liquid Bloom", mot_bloom_sub: "انسياب قطرات",
+    mot_aurora: "Aurora Ribbon", mot_aurora_sub: "موجات حريرية",
+    mot_eq: "Harmonic EQ", mot_eq_sub: "أشرطة دقيقة",
+    mot_prism: "Magnetic Prism", mot_prism_sub: "شعاع دائر",
+    mot_morph: "Kinetic Morph", mot_morph_sub: "تحول ذكي",
+    lbl_pill_transition: "انتقال الكبسولة",
+    trn_silk: "Silk Drift", trn_silk_sub: "انسياب هادئ",
+    trn_droplet: "Droplet Snap", trn_droplet_sub: "قطرة مرنة",
+    trn_shutter: "Aperture Shutter", trn_shutter_sub: "فتحة مركزية",
+    trn_carry: "Fluid Carry", trn_carry_sub: "زخم اتجاهي",
+    trn_focus: "Focus Pulse", trn_focus_sub: "تركيز موضعي",
+    lbl_edge_attach: "طريقة التثبيت",
+    edge_attach_sub: "يلتصق بحافة الشاشة كقطرة سائلة حية.",
+    attach_float: "عائم", attach_edge: "قطرة بالحافة",
+    lbl_respect_taskbar: "احتساب شريط المهام",
+    respect_taskbar_sub: "يعمل سواء كان شريط المهام بالأسفل أو الأعلى أو اليمين أو اليسار.",
+    tb_include: "مع الشريط", tb_ignore: "الشاشة كاملة",
+    ap_tab_capsule: "الكبسولة", ap_tab_placement: "الموقع والسلوك", ap_tab_dashboard: "اللوحة والبيانات",
+    ap_stage_listen: "استماع", ap_stage_expanded: "مع نص", ap_stage_translate: "ترجمة", ap_stage_done: "تم",
+    ap_stage_replay: "إعادة", ap_badge_dark: "داكن", ap_badge_light: "فاتح",
+    ap_bg_desktop: "خلفية سطح المكتب", ap_bg_dark: "داكن", ap_bg_light: "فاتح", ap_bg_aurora: "تدرج",
+    ap_sample_text: "مرحباً، كيف حالك؟ لدينا اجتماع اليوم.",
+    ap_listening_lbl: "جارٍ الاستماع...", ap_translating_lbl: "جارٍ الترجمة...", ap_done_lbl: "تم الإدراج",
+    tl_same_warn: "المصدر والهدف متطابقان", tl_ready_short: "جاهز · دون إنترنت",
   },
   ru: {
     dir: "ltr",
@@ -2456,6 +3801,7 @@ const I18N = {
     polish_test_lbl: "Живая проверка", polish_test_ph: "Введите пример предложения...",
     polish_test_empty: "Результат появится здесь.", polish_added: "Правило добавлено",
     pos_top_left: "Вверху слева", pos_top_center: "Вверху по центру", pos_top_right: "Вверху справа",
+    pos_middle_left: "По центру слева", pos_middle_right: "По центру справа",
     pos_bottom_left: "Внизу слева", pos_bottom_center: "Внизу по центру", pos_bottom_right: "Внизу справа",
     pos_custom: "Пользовательская", pos_reset: "Сбросить",
     file_drop_lbl: "Расшифровка файла",
@@ -2544,6 +3890,45 @@ const I18N = {
     s_preview_pill: "Показать капсулу", s_drop_title: "Есть аудио или видео файл? Перетащите сюда",
     s_settings_title: "Настройки", s_more_dict: "Микрофон и клавиша", s_more_capsule: "Вид и позиция",
     s_now: "Только что", s_min_ago: "мин назад", s_hr_ago: "ч назад", s_yesterday: "Вчера",
+    nav_translate: "Перевод", tl_sub: "Приватный офлайн-перевод на устройстве (необязательно)",
+    tl_offline_badge: "Офлайн", tl_btn: "Перевести", tl_translating: "Перевод...",
+    tl_src_lbl: "Исходный текст", tl_tgt_lbl: "Перевод", tl_input_ph: "Введите или вставьте текст...",
+    tl_out_empty: "Перевод появится здесь.", tl_clear_btn: "Очистить",
+    tl_dl_needed: "Нужно скачать офлайн-пакеты для этой пары",
+    tl_dl_sub_pair: "Скачивается один раз и работает без интернета",
+    tl_dl_done: "Пакет перевода готов", tl_send_btn: "Перевести",
+    tl_license_note: "TinyTranslate · Apache-2.0", tl_packs_lbl: "Языковые пакеты перевода",
+    tl_fmt_auto: "Авто", tl_fmt_inf: "Неформ.", tl_fmt_for: "Форм.",
+    chk_tl_dict: "Автоперевод при диктовке",
+    tl_dict_sub: "Необязательно — переводит текст офлайн перед вставкой",
+    tl_del_confirm: "Удалить?",
+    tl_auto_on: "Авто: Вкл", tl_auto_off: "Авто: Выкл",
+    tl_dict_ready: "Готово · Офлайн", tl_dict_same: "Исходный и целевой языки совпадают.",
+    lbl_pill_motion: "Анимация капсулы",
+    mot_bloom: "Liquid Bloom", mot_bloom_sub: "Капля и пружина",
+    mot_aurora: "Aurora Ribbon", mot_aurora_sub: "Шёлковые волны",
+    mot_eq: "Harmonic EQ", mot_eq_sub: "9 точных полос",
+    mot_prism: "Magnetic Prism", mot_prism_sub: "Луч по контуру",
+    mot_morph: "Kinetic Morph", mot_morph_sub: "Смена формы",
+    lbl_pill_transition: "Переходы капсулы",
+    trn_silk: "Silk Drift", trn_silk_sub: "Плавный дрейф",
+    trn_droplet: "Droplet Snap", trn_droplet_sub: "Упругая капля",
+    trn_shutter: "Aperture Shutter", trn_shutter_sub: "Диафрагма",
+    trn_carry: "Fluid Carry", trn_carry_sub: "Инерция",
+    trn_focus: "Focus Pulse", trn_focus_sub: "Фокус на месте",
+    lbl_edge_attach: "Крепление капсулы",
+    edge_attach_sub: "Крепится к краю экрана как живая жидкая капля.",
+    attach_float: "Плавающая", attach_edge: "Капля у края",
+    lbl_respect_taskbar: "Учёт панели задач",
+    respect_taskbar_sub: "Работает для панели задач снизу, сверху, слева и справа.",
+    tb_include: "Учитывать", tb_ignore: "Весь экран",
+    ap_tab_capsule: "Капсула", ap_tab_placement: "Позиция", ap_tab_dashboard: "Панель и данные",
+    ap_stage_listen: "Запись", ap_stage_expanded: "С текстом", ap_stage_translate: "Перевод", ap_stage_done: "Готово",
+    ap_stage_replay: "Повтор", ap_badge_dark: "Тёмная", ap_badge_light: "Светлая",
+    ap_bg_desktop: "Мои обои", ap_bg_dark: "Тёмный", ap_bg_light: "Светлый", ap_bg_aurora: "Градиент",
+    ap_sample_text: "Привет! Сегодня в 3 часа встреча.",
+    ap_listening_lbl: "Слушаю...", ap_translating_lbl: "Перевожу...", ap_done_lbl: "Вставлено",
+    tl_same_warn: "Языки совпадают", tl_ready_short: "Готово · Офлайн",
   },
   de: {
     dir: "ltr",
@@ -2583,6 +3968,7 @@ const I18N = {
     polish_test_lbl: "Live-Test", polish_test_ph: "Beispielsatz eingeben...",
     polish_test_empty: "Das Ergebnis erscheint hier.", polish_added: "Regel hinzugefügt",
     pos_top_left: "Oben links", pos_top_center: "Oben mittig", pos_top_right: "Oben rechts",
+    pos_middle_left: "Mitte links", pos_middle_right: "Mitte rechts",
     pos_bottom_left: "Unten links", pos_bottom_center: "Unten mittig", pos_bottom_right: "Unten rechts",
     pos_custom: "Benutzerdefiniert", pos_reset: "Zurücksetzen",
     file_drop_lbl: "Mediendatei transkribieren",
@@ -2671,8 +4057,63 @@ const I18N = {
     s_preview_pill: "Kapsel zeigen", s_drop_title: "Audio- oder Videodatei? Einfach hier ablegen",
     s_settings_title: "Einstellungen", s_more_dict: "Mikrofon & Kürzel", s_more_capsule: "Kapsel & Position",
     s_now: "Gerade eben", s_min_ago: "Min. her", s_hr_ago: "Std. her", s_yesterday: "Gestern",
+    nav_translate: "Übersetzen", tl_sub: "Privates Offline-Übersetzen auf deinem Gerät (optional)",
+    tl_offline_badge: "Offline", tl_btn: "Übersetzen", tl_translating: "Übersetze...",
+    tl_src_lbl: "Ausgangstext", tl_tgt_lbl: "Übersetzung", tl_input_ph: "Text eingeben oder einfügen...",
+    tl_out_empty: "Die Übersetzung erscheint hier.", tl_clear_btn: "Leeren",
+    tl_dl_needed: "Offline-Sprachpaket für dieses Paar erforderlich",
+    tl_dl_sub_pair: "Einmal laden, danach komplett offline nutzbar",
+    tl_dl_done: "Sprachpaket bereit", tl_send_btn: "Übersetzen",
+    tl_license_note: "TinyTranslate · Apache-2.0", tl_packs_lbl: "Übersetzungspakete",
+    tl_fmt_auto: "Auto", tl_fmt_inf: "Locker", tl_fmt_for: "Formell",
+    chk_tl_dict: "Beim Diktieren automatisch übersetzen",
+    tl_dict_sub: "Optional — übersetzt diktierten Text offline vor dem Einfügen",
+    tl_del_confirm: "Löschen?",
+    tl_auto_on: "Auto: Ein", tl_auto_off: "Auto: Aus",
+    tl_dict_ready: "Bereit · Offline", tl_dict_same: "Quell- und Zielsprache sind identisch.",
+    lbl_pill_motion: "Kapsel-Animation",
+    mot_bloom: "Liquid Bloom", mot_bloom_sub: "Tropfen-Sprung",
+    mot_aurora: "Aurora Ribbon", mot_aurora_sub: "Seidenwellen",
+    mot_eq: "Harmonic EQ", mot_eq_sub: "9 EQ-Balken",
+    mot_prism: "Magnetic Prism", mot_prism_sub: "Lichtkranz",
+    mot_morph: "Kinetic Morph", mot_morph_sub: "Formwandel",
+    lbl_pill_transition: "Kapsel-Übergang",
+    trn_silk: "Silk Drift", trn_silk_sub: "Sanfter Drift",
+    trn_droplet: "Droplet Snap", trn_droplet_sub: "Tropfen-Pop",
+    trn_shutter: "Aperture Shutter", trn_shutter_sub: "Blenden-Wipe",
+    trn_carry: "Fluid Carry", trn_carry_sub: "Trägheitsschub",
+    trn_focus: "Focus Pulse", trn_focus_sub: "Fokus-Impuls",
+    lbl_edge_attach: "Kapsel-Befestigung",
+    edge_attach_sub: "Haftet wie ein lebender Tropfen am Bildschirmrand.",
+    attach_float: "Schwebend", attach_edge: "Randtropfen",
+    lbl_respect_taskbar: "Taskleiste berücksichtigen",
+    respect_taskbar_sub: "Funktioniert für Taskleiste unten, oben, links oder rechts.",
+    tb_include: "Mit Taskleiste", tb_ignore: "Vollbild",
+    ap_tab_capsule: "Kapsel", ap_tab_placement: "Position", ap_tab_dashboard: "Dashboard & Daten",
+    ap_stage_listen: "Zuhören", ap_stage_expanded: "Mit Text", ap_stage_translate: "Übersetzen", ap_stage_done: "Fertig",
+    ap_stage_replay: "Abspielen", ap_badge_dark: "Dunkel", ap_badge_light: "Hell",
+    ap_bg_desktop: "Mein Hintergrund", ap_bg_dark: "Dunkel", ap_bg_light: "Hell", ap_bg_aurora: "Verlauf",
+    ap_sample_text: "Hallo! Wir treffen uns heute um 15 Uhr.",
+    ap_listening_lbl: "Höre zu...", ap_translating_lbl: "Übersetze...", ap_done_lbl: "Eingefügt",
+    tl_same_warn: "Quell- & Zielsprache gleich", tl_ready_short: "Bereit · Offline",
   },
 };
+
+const TRANSITIONS = [
+  { id: "silk", ic: `<svg width="24" height="12" viewBox="0 0 24 12" fill="none"><path d="M4 9C8 6 12 6 20 3" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round"/><circle cx="20" cy="3" r="1.6" fill="var(--accent)"/></svg>` },
+  { id: "droplet", ic: `<span class="dot" style="width:9px;height:9px"></span>` },
+  { id: "shutter", ic: `<svg width="22" height="12" viewBox="0 0 22 12" fill="none"><path d="M8 2L3 6L8 10M14 2L19 6L14 10" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>` },
+  { id: "carry", ic: `<svg width="22" height="12" viewBox="0 0 22 12" fill="none"><path d="M3 6H19M14 2L19 6L14 10" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>` },
+  { id: "focus", ic: `<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5" stroke="var(--accent)" stroke-width="1.3" opacity="0.45"/><circle cx="8" cy="8" r="2.5" fill="var(--accent)"/></svg>` },
+];
+
+const MOTIONS = [
+  { id: "bloom", ic: `<span class="dot"></span>` },
+  { id: "aurora", ic: `<svg width="24" height="12" viewBox="0 0 24 12" fill="none"><path d="M1 7C5 2 9 11 13 6C17 1 20 9 23 6" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round"/></svg>` },
+  { id: "eq", ic: `<i></i><i></i><i></i><i></i>` },
+  { id: "prism", ic: `<span class="dot" style="width:6px;height:6px"></span>` },
+  { id: "morph", ic: `` },
+];
 
 const STYLES = [
   { id: "obsidian", name: "Obsidian Glass", light: false, orb: false },
@@ -2767,6 +4208,8 @@ function applyThemeAndLang() {
   if (rf) rf.placeholder = t("polish_from_ph");
   if (rt) rt.placeholder = t("polish_to_ph");
   if (pt) pt.placeholder = t("polish_test_ph");
+  const tli = document.getElementById("tl-input");
+  if (tli) tli.placeholder = t("tl_input_ph");
 }
 
 function moveFlyingPill() {
@@ -2862,28 +4305,118 @@ function renderAll() {
   }
   renderUpdateRow();
   renderSimpleStudio();
+  renderTranslatePage();
+  syncAsideMeta();
   renderRows(document.getElementById("ov-recent"), (state.history || []).slice(0, 4).map((it, i) => ({ ...it, _idx: i })), false);
+
+  const mg = document.getElementById("motion-grid");
+  if (mg) {
+    const curMot = s.pill_motion || "bloom";
+    mg.innerHTML = MOTIONS.map(mt => `
+      <button type="button" class="motion-card ${curMot === mt.id ? "active" : ""}" data-mot="${mt.id}">
+        <span class="mot-ic ic-${mt.id}">${mt.ic}</span>
+        <span class="mot-name" dir="ltr">${esc(t(`mot_${mt.id}`))}</span>
+        <span class="mot-sub">${esc(t(`mot_${mt.id}_sub`))}</span>
+      </button>`).join("");
+    mg.querySelectorAll(".motion-card").forEach(btn => {
+      btn.onclick = () => {
+        sendPatch({ pill_motion: btn.dataset.mot });
+        bridge?.previewPill();
+        renderAll();
+      };
+    });
+  }
+  const sms = document.getElementById("s-motion-seg");
+  if (sms) {
+    const curMot = s.pill_motion || "bloom";
+    sms.innerHTML = MOTIONS.map(mt =>
+      `<button type="button" data-mot="${mt.id}" class="${curMot === mt.id ? "active" : ""}" style="flex:1;font-size:10.5px;padding:4px 6px" dir="ltr">${esc(mt.id)}</button>`
+    ).join("");
+    sms.querySelectorAll("button").forEach(b => {
+      b.onclick = () => {
+        sendPatch({ pill_motion: b.dataset.mot });
+        bridge?.previewPill();
+        renderAll();
+      };
+    });
+  }
+
+  const tg = document.getElementById("transition-grid");
+  if (tg) {
+    const curTrn = s.pill_transition || "droplet";
+    tg.innerHTML = TRANSITIONS.map(tr => `
+      <button type="button" class="motion-card ${curTrn === tr.id ? "active" : ""}" data-trn="${tr.id}">
+        <span class="mot-ic">${tr.ic}</span>
+        <span class="mot-name" dir="ltr">${esc(t(`trn_${tr.id}`))}</span>
+        <span class="mot-sub">${esc(t(`trn_${tr.id}_sub`))}</span>
+      </button>`).join("");
+    tg.querySelectorAll(".motion-card").forEach(btn => {
+      btn.onclick = () => {
+        sendPatch({ pill_transition: btn.dataset.trn });
+        renderAll();
+        replayApStage();
+      };
+    });
+  }
+  const sts = document.getElementById("s-transition-seg");
+  if (sts) {
+    const curTrn = s.pill_transition || "droplet";
+    sts.innerHTML = TRANSITIONS.map(tr =>
+      `<button type="button" data-trn="${tr.id}" class="${curTrn === tr.id ? "active" : ""}" style="flex:1;font-size:10px;padding:4px 5px" dir="ltr">${esc(tr.id)}</button>`
+    ).join("");
+    sts.querySelectorAll("button").forEach(b => {
+      b.onclick = () => {
+        sendPatch({ pill_transition: b.dataset.trn });
+        bridge?.previewPill();
+        renderAll();
+      };
+    });
+  }
+  const edgeVal = s.pill_edge_attach ? "1" : "0";
+  document.querySelectorAll("#seg-edge-attach button, #s-edge-seg button").forEach(b => {
+    b.classList.toggle("active", b.dataset.val === edgeVal);
+    b.onclick = () => {
+      sendPatch({ pill_edge_attach: b.dataset.val === "1" });
+      bridge?.previewPill();
+      renderAll();
+    };
+  });
+  const tbVal = s.pill_respect_taskbar !== false ? "1" : "0";
+  document.querySelectorAll("#seg-respect-tb button, #s-tb-seg button").forEach(b => {
+    b.classList.toggle("active", b.dataset.val === tbVal);
+    b.onclick = () => {
+      sendPatch({ pill_respect_taskbar: b.dataset.val === "1" });
+      bridge?.previewPill();
+      renderAll();
+    };
+  });
 
   document.getElementById("style-grid").innerHTML = STYLES.map(st => {
     const active = s.pill_style === st.id;
     const ind = st.orb
       ? `<span class="morb"></span>`
       : `<span class="mwave"><i></i><i></i><i></i><i></i></span>`;
+    const tag = t(st.light ? "ap_badge_light" : "ap_badge_dark");
     return `<button type="button" aria-pressed="${active}" class="cap-card ${active ? "active" : ""}" data-style="${st.id}">
       <span class="cap-check">${CHECK_ICON}</span>
       <div class="cap-preview ${st.light ? "day" : ""}">
         <div class="cap-pill mp-${st.id}">${ind}<span class="mline"></span></div>
       </div>
-      <span class="cap-name" dir="ltr">${st.name}</span>
+      <div class="cap-foot">
+        <span class="cap-name" dir="ltr">${st.name}</span>
+        <span class="cap-tag">${esc(tag)}</span>
+      </div>
     </button>`;
   }).join("");
   document.querySelectorAll(".cap-card").forEach(el => {
     el.onclick = () => {
       sendPatch({ pill_style: el.dataset.style });
       renderAll();
-      bridge?.previewPill();
+      replayApStage();
     };
   });
+  updateApStage();
+  document.getElementById("ap-pos-frame")?.classList.toggle("is-edge", !!s.pill_edge_attach);
 
   moveFlyingPill();
 
@@ -3538,6 +5071,8 @@ function renderUpdateRow() {
   const st = updateState.status;
   const sDot = document.getElementById("s-upd-dot");
   if (sDot) sDot.classList.toggle("show", st === "available");
+  const aDot = document.getElementById("aside-upd-dot");
+  if (aDot) aDot.classList.toggle("show", st === "available");
   const sSheetVer = document.getElementById("s-sheet-ver");
   if (sSheetVer) sSheetVer.textContent = `v${ver}`;
   const pctNum = (st === "updating" && updateState.total > 0)
@@ -3706,8 +5241,262 @@ document.getElementById("btn-test-sound").onclick = () => {
 document.getElementById("sw-startup").onclick = () => { sendPatch({ start_with_windows: !state.settings.start_with_windows }); renderAll(); };
 document.getElementById("sw-polish").onclick = () => { sendPatch({ polish_enabled: !state.settings.polish_enabled }); renderAll(); };
 
-document.getElementById("btn-preview").onclick = () => bridge?.previewPill();
-document.getElementById("btn-preview-app").onclick = () => bridge?.previewPill();
+function syncAsideMeta() {
+  const s = state.settings;
+  const activeJobs = (state.file_jobs || []).filter(j => ["queued", "decoding", "running"].includes(j.status)).length;
+  const nbTr = document.getElementById("nb-transcribe");
+  if (nbTr) {
+    nbTr.textContent = String(activeJobs);
+    nbTr.classList.toggle("show", activeJobs > 0);
+  }
+  const nbTl = document.getElementById("nb-translate");
+  if (nbTl) {
+    const showTl = !!(s.translate_dictation && s.translate_src !== s.translate_tgt);
+    nbTl.textContent = showTl ? `${(s.translate_src || "").toUpperCase()}→${(s.translate_tgt || "").toUpperCase()}` : "";
+    nbTl.classList.toggle("show", showTl);
+  }
+  const ndDict = document.getElementById("nd-dictation");
+  if (ndDict) ndDict.classList.toggle("show", state.engine_state === "no_model");
+  const ndPol = document.getElementById("nd-polish");
+  if (ndPol) {
+    const hasRule = Array.isArray(s.polish_rules) && s.polish_rules.some(r => r.enabled !== false && String(r.from || "").trim());
+    ndPol.classList.toggle("show", !!s.polish_enabled && hasRule);
+  }
+  document.querySelectorAll("aside .nav-btn").forEach(btn => {
+    const lbl = btn.querySelector(".nav-label")?.textContent || "";
+    if (lbl) btn.title = lbl;
+  });
+}
+
+(function initAsideCollapse() {
+  const btn = document.getElementById("btn-aside-collapse");
+  if (!btn) return;
+  try {
+    if (localStorage.getItem("sd_aside_collapsed") === "1") document.body.classList.add("aside-collapsed");
+  } catch (_) {}
+  btn.onclick = () => {
+    const collapsed = document.body.classList.toggle("aside-collapsed");
+    try { localStorage.setItem("sd_aside_collapsed", collapsed ? "1" : "0"); } catch (_) {}
+  };
+})();
+
+document.getElementById("btn-preview").onclick = () => bridge?.previewPill(apStageState);
+document.getElementById("btn-preview-app").onclick = () => bridge?.previewPill(apStageState);
+
+// ===== APPEARANCE & CAPSULE STUDIO LOGIC =====
+let apActiveTab = "capsule";
+let apStageState = "listening";
+let apStageBg = "desktop";
+try {
+  const savedBg = localStorage.getItem("sd_ap_bg");
+  if (savedBg && ["desktop", "dark", "light", "aurora"].includes(savedBg)) apStageBg = savedBg;
+} catch (_) {}
+
+const AP_STYLE_FILLS = {
+  obsidian: "rgba(18, 22, 30, 0.92)",
+  island: "#000000",
+  porcelain: "rgba(255, 255, 255, 0.96)",
+  pearl: "rgba(28, 30, 36, 0.92)",
+  frost_island: "rgba(255, 255, 255, 0.88)",
+  titanium: "#14171d",
+};
+
+function _loadRealDesktopWallpaper() {
+  const mon = document.getElementById("ap-monitor");
+  if (!mon || !location.protocol.startsWith("http")) return;
+  const tok = new URLSearchParams(location.search).get("t") || "";
+  const url = `/api/wallpaper${tok ? `?t=${encodeURIComponent(tok)}` : ""}`;
+  const img = new Image();
+  img.onload = () => {
+    mon.classList.add("has-real-wp");
+    mon.dataset.realWpUrl = url;
+    if (apStageBg === "desktop") mon.style.backgroundImage = `url("${url}")`;
+  };
+  img.onerror = () => { mon.classList.remove("has-real-wp"); };
+  img.src = url;
+}
+
+function setApTab(tab) {
+  apActiveTab = tab;
+  document.querySelectorAll("#ap-tabs .ap-tab").forEach(b => {
+    const on = b.dataset.apTab === tab;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-selected", String(on));
+  });
+  document.querySelectorAll(".ap-pane").forEach(p => {
+    p.classList.toggle("active", p.id === `ap-tab-${tab}`);
+  });
+  const stage = document.getElementById("ap-stage");
+  const capHost = document.getElementById("ap-stage-host-capsule");
+  const plcHost = document.getElementById("ap-stage-host-placement");
+  if (stage && capHost && plcHost) {
+    if (tab === "placement") {
+      plcHost.appendChild(stage);
+      stage.classList.add("is-monitor");
+      stage.style.display = "";
+    } else if (tab === "capsule") {
+      capHost.appendChild(stage);
+      stage.classList.remove("is-monitor");
+      stage.style.display = "";
+    } else {
+      stage.style.display = "none";
+    }
+    updateApStage();
+  }
+}
+
+function replayApStage() {
+  const pill = document.getElementById("ap-live-pill");
+  if (!pill) return;
+  const tr = state.settings.pill_transition || "droplet";
+  pill.classList.remove("ap-re-silk", "ap-re-droplet", "ap-re-shutter", "ap-re-carry", "ap-re-focus");
+  void pill.offsetWidth;
+  pill.classList.add(`ap-re-${tr}`);
+}
+
+function updateApStage() {
+  const mon = document.getElementById("ap-monitor");
+  const anchor = document.getElementById("ap-pill-anchor");
+  const wrap = document.getElementById("ap-pill-wrap");
+  const pill = document.getElementById("ap-live-pill");
+  if (!mon || !anchor || !wrap || !pill) return;
+
+  const s = state.settings;
+  const styleId = s.pill_style || "obsidian";
+  const motion = s.pill_motion || "bloom";
+  const pos = (s.pill_position && s.pill_position !== "custom") ? s.pill_position : "bottom-center";
+  const isEdge = !!s.pill_edge_attach;
+  const respectTb = s.pill_respect_taskbar !== false;
+  const rtl = ["fa", "ar"].includes(s.ui_lang || "fa");
+
+  // Backdrop
+  const stageEl = document.getElementById("ap-stage");
+  if (stageEl) stageEl.classList.toggle("stage-light", apStageBg === "light");
+  mon.setAttribute("data-bg", apStageBg);
+  mon.classList.toggle("ignore-tb", !respectTb);
+  if (apStageBg === "desktop" && mon.dataset.realWpUrl) {
+    mon.style.backgroundImage = `url("${mon.dataset.realWpUrl}")`;
+  } else {
+    mon.style.backgroundImage = "";
+  }
+  document.querySelectorAll("#ap-bg-swatches .ap-sw").forEach(b => {
+    b.classList.toggle("active", b.dataset.bg === apStageBg);
+    const lblKey = `ap_bg_${b.dataset.bg}`;
+    b.title = t(lblKey);
+    b.setAttribute("aria-label", t(lblKey));
+  });
+
+  // Pill attrs & localized content
+  pill.setAttribute("data-style", styleId);
+  pill.setAttribute("data-motion", motion);
+  pill.setAttribute("data-state", apStageState);
+  pill.setAttribute("dir", rtl ? "rtl" : "ltr");
+
+  const lblEl = document.getElementById("ap-pill-lbl");
+  const chipEl = document.getElementById("ap-pill-chip");
+  const pvEl = document.getElementById("ap-pill-preview");
+  const vrEl = document.getElementById("ap-pill-vroute");
+  const srcC = (s.translate_src || "fa").toUpperCase();
+  const tgtC = (s.translate_tgt || "en").toUpperCase();
+
+  if (lblEl) {
+    lblEl.textContent =
+      apStageState === "translating" ? t("ap_translating_lbl")
+      : apStageState === "done" ? t("ap_done_lbl")
+      : t("ap_listening_lbl");
+  }
+  if (pvEl) pvEl.textContent = t("ap_sample_text");
+  if (vrEl) vrEl.innerHTML = `<span>${esc(srcC)}</span><span>↓</span><span>${esc(tgtC)}</span>`;
+  if (chipEl) {
+    if (apStageState === "translating") {
+      chipEl.className = "ap-chip";
+      chipEl.innerHTML = `<bdi dir="ltr">${esc(srcC)} → ${esc(tgtC)}</bdi>`;
+    } else if (apStageState === "done") {
+      chipEl.className = "ap-chip";
+      chipEl.style.display = "none";
+    } else {
+      chipEl.style.display = "";
+      const barCount = motion === "eq" ? 9 : 4;
+      chipEl.className = `ap-chip bars${motion === "eq" ? " eq9" : ""}`;
+      chipEl.innerHTML = "<i></i>".repeat(barCount);
+    }
+    if (apStageState !== "done") chipEl.style.display = "";
+  }
+
+  // Edge ear fill matching exact style
+  const earFill = AP_STYLE_FILLS[styleId] || AP_STYLE_FILLS.obsidian;
+  document.getElementById("ap-ear-path-a")?.setAttribute("fill", earFill);
+  document.getElementById("ap-ear-path-b")?.setAttribute("fill", earFill);
+
+  // Positioning + Edge droplet orientation
+  const isSide = pos === "middle-left" || pos === "middle-right";
+  const isTop = pos.startsWith("top-");
+  const isBottom = pos.startsWith("bottom-");
+  const isLeft = pos.endsWith("-left");
+  const isRight = pos.endsWith("-right");
+
+  wrap.className = "ap-pill-wrap";
+  const inMonitor = apActiveTab === "placement";
+  if (inMonitor) {
+    const oy = isTop ? "t" : (isBottom ? "b" : "m");
+    const ox = isLeft ? "l" : (isRight ? "r" : "c");
+    wrap.classList.add(`origin-${oy}${ox}`);
+    if (isEdge) {
+      wrap.classList.add("edge");
+      if (isSide) {
+        wrap.classList.add(isLeft ? "edge-left" : "edge-right");
+        if (apStageState !== "expanded") wrap.classList.add("vertical");
+      } else if (isTop) {
+        wrap.classList.add("edge-top");
+      } else {
+        wrap.classList.add("edge-bottom");
+      }
+    }
+  }
+
+  const tbOff = respectTb ? 11 : 0;
+  const gap = 9;
+  const edgeInset = isEdge ? 0 : gap;
+  const sideInset = isEdge ? 14 : gap;
+  anchor.style.top = ""; anchor.style.bottom = ""; anchor.style.left = ""; anchor.style.right = ""; anchor.style.transform = "";
+  if (inMonitor) {
+    if (isTop) anchor.style.top = `${edgeInset}px`;
+    else if (isBottom) anchor.style.bottom = `${(isEdge ? tbOff : tbOff + gap)}px`;
+    else { anchor.style.top = "50%"; }
+
+    if (isLeft) anchor.style.left = `${isSide ? edgeInset : sideInset}px`;
+    else if (isRight) anchor.style.right = `${isSide ? edgeInset : sideInset}px`;
+    else { anchor.style.left = "50%"; }
+
+    if (!isLeft && !isRight && isSide) anchor.style.transform = "translate(-50%, -50%)";
+    else if (!isLeft && !isRight) anchor.style.transform = "translateX(-50%)";
+    else if (isSide) anchor.style.transform = "translateY(-50%)";
+  }
+
+  document.querySelectorAll("#ap-state-chips .ap-chip-btn").forEach(b => {
+    b.classList.toggle("active", b.dataset.st === apStageState);
+  });
+}
+
+document.querySelectorAll("#ap-tabs .ap-tab").forEach(b => {
+  b.onclick = () => setApTab(b.dataset.apTab);
+});
+document.querySelectorAll("#ap-state-chips .ap-chip-btn").forEach(b => {
+  b.onclick = () => {
+    apStageState = b.dataset.st;
+    updateApStage();
+    replayApStage();
+  };
+});
+document.getElementById("ap-btn-replay")?.addEventListener("click", replayApStage);
+document.querySelectorAll("#ap-bg-swatches .ap-sw").forEach(b => {
+  b.onclick = () => {
+    apStageBg = b.dataset.bg;
+    try { localStorage.setItem("sd_ap_bg", apStageBg); } catch (_) {}
+    updateApStage();
+  };
+});
+_loadRealDesktopWallpaper();
 document.getElementById("btn-check-update").onclick = () => {
   if (updateState.status === "available") {
     updateState = { status: "updating" };
@@ -3796,7 +5585,7 @@ function renderSimpleStudio() {
       lp.innerHTML = `<div class="dd-wrap" id="s-lang-dd" style="min-width:220px;text-align:start">
         <button type="button" class="dd-trigger" id="s-lang-dd-btn" aria-haspopup="listbox" aria-expanded="false">
           <span>${esc(curName)}</span>
-          <svg class="dd-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          <svg class="dd-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
         </button>
         <div class="dd-menu" id="s-lang-dd-menu" role="listbox" style="max-height:240px;overflow-y:auto">
           ${pool.map(m => {
@@ -4044,7 +5833,7 @@ const _post = (action, body = {}) => fetch(`/api/dashboard/${action}${_tq}`, {
 bridge = {
   requestState: () => _post("requestState"),
   updateSettings: raw => _post("updateSettings", { patch: JSON.parse(raw) }),
-  previewPill: () => _post("previewPill"),
+  previewPill: (st = "") => _post("previewPill", st ? { state: st } : {}),
   previewSound: kind => _post("previewSound", { kind }),
   startDictation: () => _post("startDictation"),
   copyText: text => _post("copyText", { text }),
@@ -4067,9 +5856,373 @@ bridge = {
   checkUpdate: () => _post("checkUpdate"),
   applyUpdate: () => _post("applyUpdate"),
   resetData: () => _post("resetData"),
+  translateText: (id, text, src, tgt, ctrl = 0) => _post("translateText", { id, text, src, tgt, ctrl }),
+  downloadTranslatePair: (src, tgt) => _post("downloadTranslatePair", { src, tgt }),
+  cancelTranslateDownload: key => _post("cancelTranslateDownload", { key }),
+  deleteTranslateLang: code => _post("deleteTranslateLang", { code }),
   refreshMics: () => _post("refreshMics"),
   openUrl: url => _post("openUrl", { url }),
 };
+
+// ===== OPTIONAL LOCAL TRANSLATION (TinyTranslate) =====
+let tlState = { dlKey: "", dlDone: 0, dlTotal: 0, busy: false, reqId: "", output: "", ms: 0, auto: true };
+let tlSeq = 0;
+let tlDebounceTimer = null;
+
+function isTlPairReady() {
+  const tr = state.translate || { core_installed: false, langs: [] };
+  const langs = tr.langs || [];
+  const src = state.settings.translate_src || "fa";
+  const tgt = state.settings.translate_tgt || "en";
+  const sObj = langs.find(l => l.code === src);
+  const tObj = langs.find(l => l.code === tgt);
+  return !!(tr.core_installed && sObj && sObj.installed && tObj && tObj.installed);
+}
+
+function triggerTranslateNow() {
+  clearTimeout(tlDebounceTimer);
+  const txt = (document.getElementById("tl-input")?.value || "").trim();
+  if (!txt) {
+    tlState.busy = false;
+    tlState.output = "";
+    tlState.ms = 0;
+    renderTranslatePage();
+    return;
+  }
+  if (!isTlPairReady()) return;
+  const reqId = `ui:${++tlSeq}`;
+  tlState.reqId = reqId;
+  tlState.busy = true;
+  renderTranslatePage();
+  bridge?.translateText(
+    reqId, txt,
+    state.settings.translate_src || "fa",
+    state.settings.translate_tgt || "en",
+    Number(state.settings.translate_formality || 0)
+  );
+}
+
+function scheduleAutoTranslate() {
+  if (!tlState.auto) return;
+  clearTimeout(tlDebounceTimer);
+  const txt = (document.getElementById("tl-input")?.value || "").trim();
+  if (!txt) {
+    tlState.busy = false;
+    tlState.output = "";
+    tlState.ms = 0;
+    renderTranslatePage();
+    return;
+  }
+  if (!isTlPairReady()) return;
+  tlDebounceTimer = setTimeout(triggerTranslateNow, 380);
+}
+
+function renderTranslatePage() {
+  const tr = state.translate || { core_installed: false, core_size_mb: 24.0, langs: [] };
+  const langs = tr.langs || [];
+  const src = state.settings.translate_src || "fa";
+  const tgt = state.settings.translate_tgt || "en";
+  const srcObj = langs.find(l => l.code === src);
+  const tgtObj = langs.find(l => l.code === tgt);
+
+  const swTl = document.getElementById("sw-tl-dict");
+  const dictOn = !!state.settings.translate_dictation;
+  if (swTl) swTl.classList.toggle("on", dictOn);
+
+  const routeBadgeTxt = `${src.toUpperCase()} → ${tgt.toUpperCase()}`;
+  ["ov-tl-badge", "s-tl-badge"].forEach(id => {
+    const b = document.getElementById(id);
+    if (!b) return;
+    b.textContent = routeBadgeTxt;
+    b.classList.toggle("show", dictOn && src !== tgt);
+    b.onclick = () => {
+      document.querySelector('.nav-btn[data-page="translate"]')?.click();
+      renderSimpleStudio();
+      renderTranslatePage();
+    };
+  });
+
+  const subRow = document.getElementById("tl-dict-subrow");
+  if (subRow) {
+    subRow.classList.toggle("show", dictOn);
+    const fillInline = (prefix, curCode) => {
+      const cur = langs.find(l => l.code === curCode);
+      const tEl = document.getElementById(`tld-${prefix}-text`);
+      const mEl = document.getElementById(`tld-${prefix}-menu`);
+      if (tEl) tEl.textContent = cur ? `${cur.name} (${cur.code.toUpperCase()})` : curCode.toUpperCase();
+      if (!mEl) return;
+      mEl.innerHTML = langs.map(l => {
+        const badge = l.installed ? "✓" : `~${l.size_mb} MB`;
+        return `<button type="button" class="dd-opt ${l.code === curCode ? "active" : ""}" data-code="${esc(l.code)}">
+          <span>${esc(l.name)}</span>
+          <bdi dir="ltr" style="font-size:11px;opacity:0.7">${esc(badge)}</bdi>
+        </button>`;
+      }).join("");
+      mEl.querySelectorAll(".dd-opt").forEach(opt => {
+        opt.onclick = () => {
+          sendPatch(prefix === "src" ? { translate_src: opt.dataset.code } : { translate_tgt: opt.dataset.code });
+          document.getElementById(`tld-${prefix}-dd`)?.classList.remove("open");
+          renderTranslatePage();
+        };
+      });
+    };
+    fillInline("src", src);
+    fillInline("tgt", tgt);
+    const stBox = document.getElementById("tl-dict-status");
+    const stTxt = document.getElementById("tl-dict-status-text");
+    const stBtn = document.getElementById("btn-tld-dl");
+    const readyNow = !!(tr.core_installed && srcObj && srcObj.installed && tgtObj && tgtObj.installed);
+    if (stBox && stTxt && stBtn) {
+      stBox.classList.remove("ok", "warn");
+      if (src === tgt) {
+        stBox.classList.add("warn");
+        stTxt.textContent = t("tl_dict_same");
+        stBtn.style.display = "none";
+      } else if (tlState.dlKey) {
+        const pct = tlState.dlTotal > 0 ? Math.min(100, Math.round((tlState.dlDone / tlState.dlTotal) * 100)) : 0;
+        stTxt.textContent = `${t("update_updating")} ${tlState.dlTotal > 0 ? `${pct}%` : ""}`;
+        stBtn.style.display = "none";
+      } else if (readyNow) {
+        stBox.classList.add("ok");
+        stTxt.textContent = `✓ ${t("tl_dict_ready")}`;
+        stBtn.style.display = "none";
+      } else {
+        let est = 0;
+        if (!tr.core_installed) est += Number(tr.core_size_mb || 24);
+        if (srcObj && !srcObj.installed) est += Number(srcObj.size_mb || 10);
+        if (tgtObj && !tgtObj.installed) est += Number(tgtObj.size_mb || 10);
+        stBox.classList.add("warn");
+        stTxt.textContent = `${t("tl_dl_needed")} (~${Math.round(est)} MB)`;
+        stBtn.style.display = "inline-flex";
+      }
+    }
+  }
+
+  const fillDd = (prefix, curCode) => {
+    const cur = langs.find(l => l.code === curCode);
+    const txt = document.getElementById(`tl-${prefix}-text`);
+    const menu = document.getElementById(`tl-${prefix}-menu`);
+    if (txt) txt.textContent = cur ? `${cur.name} (${cur.code.toUpperCase()})` : curCode.toUpperCase();
+    if (!menu) return;
+    menu.innerHTML = langs.map(l => {
+      const badge = l.installed ? "✓" : `~${l.size_mb} MB`;
+      return `<button type="button" class="dd-opt ${l.code === curCode ? "active" : ""}" data-code="${esc(l.code)}">
+        <span>${esc(l.name)}</span>
+        <bdi dir="ltr" style="font-size:11px;opacity:0.7">${esc(badge)}</bdi>
+      </button>`;
+    }).join("");
+    menu.querySelectorAll(".dd-opt").forEach(opt => {
+      opt.onclick = () => {
+        const patch = prefix === "src" ? { translate_src: opt.dataset.code } : { translate_tgt: opt.dataset.code };
+        sendPatch(patch);
+        document.getElementById(`tl-${prefix}-dd`)?.classList.remove("open");
+        renderTranslatePage();
+        if (tlState.auto) scheduleAutoTranslate();
+      };
+    });
+  };
+  fillDd("src", src);
+  fillDd("tgt", tgt);
+
+  const pairReady = !!(tr.core_installed && srcObj && srcObj.installed && tgtObj && tgtObj.installed);
+  const dlCard = document.getElementById("tl-dl-card");
+  const dlTitle = document.getElementById("tl-dl-title");
+  const dlSub = document.getElementById("tl-dl-sub");
+  const dlGo = document.getElementById("btn-tl-dl-go");
+  const dlCancel = document.getElementById("btn-tl-dl-cancel");
+  const dlWrap = document.getElementById("tl-dl-prog-wrap");
+  const dlFill = document.getElementById("tl-dl-prog-fill");
+  const runBtn = document.getElementById("btn-tl-run");
+  if (runBtn) {
+    runBtn.disabled = !pairReady || tlState.busy;
+    runBtn.textContent = tlState.busy ? t("tl_translating") : t("tl_btn");
+  }
+  if (dlCard) {
+    const downloading = !!tlState.dlKey;
+    dlCard.classList.toggle("show", !pairReady || downloading);
+    if (dlGo && dlCancel && dlWrap && dlFill) {
+      if (downloading) {
+        const pct = tlState.dlTotal > 0 ? Math.min(100, Math.round((tlState.dlDone / tlState.dlTotal) * 100)) : 0;
+        dlTitle.textContent = `${t("update_updating")} ${tlState.dlTotal > 0 ? `${pct}%` : ""}`;
+        dlSub.textContent = tlState.dlTotal > 0
+          ? `${(tlState.dlDone / 1048576).toFixed(1)} / ${(tlState.dlTotal / 1048576).toFixed(1)} MB`
+          : t("tl_dl_sub_pair");
+        dlGo.style.display = "none";
+        dlCancel.style.display = "inline-flex";
+        dlWrap.classList.add("active");
+        dlFill.style.width = `${pct}%`;
+      } else {
+        let est = 0;
+        if (!tr.core_installed) est += Number(tr.core_size_mb || 24);
+        if (srcObj && !srcObj.installed) est += Number(srcObj.size_mb || 10);
+        if (tgtObj && !tgtObj.installed && tgt !== src) est += Number(tgtObj.size_mb || 10);
+        dlTitle.textContent = t("tl_dl_needed");
+        dlSub.textContent = `${t("tl_dl_sub_pair")} · ~${Math.round(est)} MB`;
+        dlGo.style.display = "inline-flex";
+        dlCancel.style.display = "none";
+        dlWrap.classList.remove("active");
+        dlFill.style.width = "0%";
+      }
+    }
+  }
+
+  const outEl = document.getElementById("tl-output");
+  if (outEl) {
+    if (tlState.output) {
+      outEl.textContent = tlState.output;
+      outEl.classList.remove("empty");
+    } else {
+      outEl.textContent = t("tl_out_empty");
+      outEl.classList.add("empty");
+    }
+  }
+  const msEl = document.getElementById("tl-ms-lbl");
+  if (msEl) msEl.innerHTML = tlState.ms > 0 ? `<bdi dir="ltr">${tlState.ms} ms</bdi>` : "";
+  const autoBtn = document.getElementById("btn-tl-auto");
+  if (autoBtn) {
+    autoBtn.textContent = tlState.auto ? t("tl_auto_on") : t("tl_auto_off");
+    autoBtn.style.opacity = tlState.auto ? "1" : "0.6";
+  }
+
+  document.querySelectorAll("#seg-tl-formality button").forEach(b => {
+    b.classList.toggle("active", Number(b.dataset.val) === Number(state.settings.translate_formality || 0));
+    b.onclick = () => { sendPatch({ translate_formality: Number(b.dataset.val) }); renderTranslatePage(); if (tlState.auto) scheduleAutoTranslate(); };
+  });
+
+  const packsList = document.getElementById("tl-packs-list");
+  if (packsList) {
+    const installed = langs.filter(l => l.installed);
+    if (!installed.length) {
+      packsList.innerHTML = `<div class="empty-state"><span>${esc(t("history_empty"))}</span></div>`;
+    } else {
+      packsList.innerHTML = installed.map(l => `
+        <div class="g-row">
+          <div class="row-meta">
+            <span class="row-title">${esc(l.name)} <span class="meta-chip">${esc(l.code.toUpperCase())}</span></span>
+            <span class="row-sub"><bdi dir="ltr">${l.size_mb} MB</bdi></span>
+          </div>
+          <button type="button" class="icon-btn trash-btn" data-tl-del="${esc(l.code)}" title="${esc(t("tt_delete"))}">${TRASH_ICON}</button>
+        </div>`).join("");
+      packsList.querySelectorAll("[data-tl-del]").forEach(btn => {
+        btn.onclick = () => {
+          if (!btn.dataset.confirm) {
+            btn.dataset.confirm = "1";
+            btn.textContent = t("tl_del_confirm");
+            btn.style.width = "auto";
+            btn.style.padding = "0 8px";
+            setTimeout(() => { if (btn.isConnected) renderTranslatePage(); }, 2500);
+            return;
+          }
+          bridge?.deleteTranslateLang(btn.dataset.tlDel);
+        };
+      });
+    }
+  }
+}
+
+["src", "tgt"].forEach(prefix => {
+  const btn = document.getElementById(`tl-${prefix}-btn`);
+  const wrap = document.getElementById(`tl-${prefix}-dd`);
+  btn?.addEventListener("click", ev => {
+    ev.stopPropagation();
+    const other = document.getElementById(`tl-${prefix === "src" ? "tgt" : "src"}-dd`);
+    other?.classList.remove("open");
+    const open = wrap.classList.toggle("open");
+    btn.setAttribute("aria-expanded", String(open));
+  });
+});
+document.addEventListener("click", () => {
+  document.getElementById("tl-src-dd")?.classList.remove("open");
+  document.getElementById("tl-tgt-dd")?.classList.remove("open");
+  document.getElementById("tld-src-dd")?.classList.remove("open");
+  document.getElementById("tld-tgt-dd")?.classList.remove("open");
+  document.getElementById("s-lang-dd")?.classList.remove("open");
+});
+document.getElementById("ov-tl-badge")?.addEventListener("click", () => window.__switchTab("dictation"));
+document.getElementById("s-tl-badge")?.addEventListener("click", () => {
+  document.querySelector('.nav-btn[data-page="translate"]')?.click();
+  renderSimpleStudio();
+});
+document.getElementById("btn-tl-swap")?.addEventListener("click", ev => {
+  const b = ev.currentTarget;
+  b.classList.toggle("spin");
+  const prevSrc = state.settings.translate_src || "fa";
+  const prevTgt = state.settings.translate_tgt || "en";
+  sendPatch({ translate_src: prevTgt, translate_tgt: prevSrc });
+  renderTranslatePage();
+  if (tlState.auto) triggerTranslateNow();
+});
+document.getElementById("btn-tl-auto")?.addEventListener("click", () => {
+  tlState.auto = !tlState.auto;
+  renderTranslatePage();
+  if (tlState.auto) scheduleAutoTranslate();
+});
+document.getElementById("btn-tl-dl-go")?.addEventListener("click", () => {
+  const src = state.settings.translate_src || "fa";
+  const tgt = state.settings.translate_tgt || "en";
+  tlState.dlKey = `pair:${src}->${tgt}`;
+  tlState.dlDone = 0; tlState.dlTotal = 0;
+  bridge?.downloadTranslatePair(src, tgt);
+  renderTranslatePage();
+});
+document.getElementById("btn-tl-dl-cancel")?.addEventListener("click", () => {
+  if (tlState.dlKey) bridge?.cancelTranslateDownload(tlState.dlKey);
+});
+document.getElementById("tl-input")?.addEventListener("input", ev => {
+  const c = document.getElementById("tl-char-count");
+  if (c) c.textContent = String(ev.target.value.length);
+  scheduleAutoTranslate();
+});
+document.getElementById("btn-tl-clear")?.addEventListener("click", () => {
+  const inp = document.getElementById("tl-input");
+  if (inp) inp.value = "";
+  const c = document.getElementById("tl-char-count");
+  if (c) c.textContent = "0";
+  tlState.output = ""; tlState.ms = 0;
+  renderTranslatePage();
+});
+document.getElementById("btn-tl-copy")?.addEventListener("click", () => {
+  if (tlState.output) doCopy(tlState.output);
+});
+document.getElementById("btn-tl-run")?.addEventListener("click", triggerTranslateNow);
+document.getElementById("sw-tl-dict")?.addEventListener("click", () => {
+  sendPatch({ translate_dictation: !state.settings.translate_dictation });
+  renderTranslatePage();
+});
+["src", "tgt"].forEach(prefix => {
+  const btn = document.getElementById(`tld-${prefix}-btn`);
+  const wrap = document.getElementById(`tld-${prefix}-dd`);
+  btn?.addEventListener("click", ev => {
+    ev.stopPropagation();
+    document.getElementById(`tld-${prefix === "src" ? "tgt" : "src"}-dd`)?.classList.remove("open");
+    const open = wrap.classList.toggle("open");
+    btn.setAttribute("aria-expanded", String(open));
+  });
+});
+document.getElementById("btn-tld-swap")?.addEventListener("click", ev => {
+  ev.currentTarget.classList.toggle("spin");
+  sendPatch({ translate_src: state.settings.translate_tgt || "en", translate_tgt: state.settings.translate_src || "fa" });
+  renderTranslatePage();
+});
+document.getElementById("btn-tld-dl")?.addEventListener("click", () => {
+  const src = state.settings.translate_src || "fa";
+  const tgt = state.settings.translate_tgt || "en";
+  tlState.dlKey = `pair:${src}->${tgt}`;
+  tlState.dlDone = 0; tlState.dlTotal = 0;
+  bridge?.downloadTranslatePair(src, tgt);
+  renderTranslatePage();
+});
+document.getElementById("btn-tr-to-translate")?.addEventListener("click", () => {
+  const job = (state.file_jobs || []).find(j => j.id === trSelectedJobId);
+  if (!job || !job.text) return;
+  const inp = document.getElementById("tl-input");
+  if (inp) inp.value = job.text;
+  const c = document.getElementById("tl-char-count");
+  if (c) c.textContent = String(job.text.length);
+  document.querySelector('.nav-btn[data-page="translate"]')?.click();
+  renderSimpleStudio();
+  renderTranslatePage();
+});
 
 if (location.protocol.startsWith("http")) {
   const es = new EventSource(`/api/events/dashboard${_tq}`);
@@ -4095,6 +6248,19 @@ if (location.protocol.startsWith("http")) {
       }
       else if (m.cmd === "fileProgress") window.__onFileProgress(JSON.stringify(m.data));
       else if (m.cmd === "fileJobs") { state.file_jobs = m.data || []; renderTranscribePage(); }
+      else if (m.cmd === "translateEvent") {
+        const d = m.data || {};
+        if (d.id && tlState.reqId && d.id !== tlState.reqId) return;
+        if (d.status === "partial") { tlState.output = d.text || ""; renderTranslatePage(); }
+        else if (d.status === "done") { tlState.busy = false; tlState.output = d.text || ""; tlState.ms = d.ms || 0; renderTranslatePage(); }
+        else if (d.status === "error") { tlState.busy = false; toast(d.message || "Translation error", 3000); renderTranslatePage(); }
+      }
+      else if (m.cmd === "translateDownload") {
+        const d = m.data || {};
+        if (d.status === "downloading") { tlState.dlKey = d.key || tlState.dlKey; tlState.dlDone = d.done || 0; tlState.dlTotal = d.total || 0; renderTranslatePage(); }
+        else if (d.status === "done") { tlState.dlKey = ""; toast(t("tl_dl_done")); bridge?.requestState(); }
+        else if (d.status === "cancelled" || d.status === "error") { tlState.dlKey = ""; if (d.error) toast(d.error, 3000); renderTranslatePage(); }
+      }
       else if (m.cmd === "updateStatus") window.__onUpdateStatus(JSON.stringify(m.data));
       else if (m.cmd === "toast") window.__toast(m.message);
       else if (m.cmd === "switchTab") window.__switchTab(m.name);

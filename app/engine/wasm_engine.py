@@ -34,6 +34,9 @@ class TinyASRWasmEngine(QObject):
     final_text = Signal(str)
     file_progress = Signal(float)
     file_done = Signal(str, list)  # text, words
+    tr_partial = Signal(str, str)  # req_id, partial_text
+    tr_done = Signal(str, str, int)  # req_id, text, ms
+    tr_error = Signal(str, str)  # req_id, message
     error = Signal(str)
     _event_received = Signal(dict)  # marshal HTTP thread callbacks onto Qt main thread
 
@@ -127,6 +130,9 @@ class TinyASRWasmEngine(QObject):
             self._send("appendFileChunkBase64", b64=b64)
         self._send("runFile", file=model_file, lang=lang)
 
+    def translate_text(self, req_id: str, text: str, src: str, tgt: str, ctrl: int = 0) -> None:
+        self._send("translateText", id=req_id, text=text, src=src, tgt=tgt, ctrl=ctrl)
+
     def shutdown(self) -> None:
         self._in_session = False
         self._server.publish("engine_host", {"cmd": "shutdown"})
@@ -179,6 +185,16 @@ class TinyASRWasmEngine(QObject):
                 str(payload.get("text", "")).strip(),
                 list(payload.get("words") or []),
             )
+        elif etype == "tr_partial":
+            self.tr_partial.emit(str(payload.get("id", "")), str(payload.get("text", "")))
+        elif etype == "tr_done":
+            self.tr_done.emit(
+                str(payload.get("id", "")),
+                str(payload.get("text", "")),
+                int(payload.get("ms", 0)),
+            )
+        elif etype == "tr_error":
+            self.tr_error.emit(str(payload.get("id", "")), str(payload.get("message", "Translation error")))
         elif etype == "transcript":
             text = str(payload.get("text", "")).strip()
             if payload.get("is_final"):
