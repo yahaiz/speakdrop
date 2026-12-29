@@ -5,15 +5,21 @@ from __future__ import annotations
 import json
 import os
 import re
+import sys
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
+if getattr(sys, "frozen", False):
+    ROOT_DIR = Path(sys.executable).resolve().parent
+    DATA_DIR = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "SpeakDrop"
+else:
+    ROOT_DIR = Path(__file__).resolve().parent.parent
+    DATA_DIR = ROOT_DIR / ".tinyasr_data"
+
 WEB_DIR = ROOT_DIR / "web"
 MODELS_DIR = ROOT_DIR / "models"
-DATA_DIR = ROOT_DIR / ".tinyasr_data"
 SETTINGS_FILE = DATA_DIR / "settings.json"
 HISTORY_FILE = DATA_DIR / "history.json"
 

@@ -17,6 +17,8 @@ models/*.bin
 
 # Runtime user data & logs
 .tinyasr_data/
+dist/
+build/
 *.log
 *.wav
 *.mp3

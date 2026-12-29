@@ -44,12 +44,17 @@ def _set_windows_startup(enabled: bool) -> None:
             winreg.HKEY_CURRENT_USER, STARTUP_REG_PATH, 0, winreg.KEY_SET_VALUE
         )
         if enabled:
+            cmd = (
+                f'"{sys.executable}" --tray'
+                if getattr(sys, "frozen", False)
+                else f'"{sys.executable}" "{sys.argv[0]}" --tray'
+            )
             winreg.SetValueEx(
                 key,
                 STARTUP_APP_NAME,
                 0,
                 winreg.REG_SZ,
-                f'"{sys.executable}" "{sys.argv[0]}" --tray',
+                cmd,
             )
         else:
             try:
