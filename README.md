@@ -54,6 +54,12 @@ The **Appearance** page provides a 3-tab studio (`Capsule`, `Placement`, `Dashbo
 
 ---
 
+## Live Demos
+
+| Floating Capsule (`Obsidian Glass` + `Prism`) | Edge-Attached Droplet (`Dynamic Island`, `#000000`, borderless) |
+| :---: | :---: |
+| ![SpeakDrop Floating Capsule Demo](docs/assets/readme-capsule-floating.gif) | ![SpeakDrop Edge Droplet Demo](docs/assets/readme-edge-droplet.gif) |
+
 ## Screenshots
 
 | Overview (Persian, Light) | Offline Translation (TinyTranslate) |
