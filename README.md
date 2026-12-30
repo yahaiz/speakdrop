@@ -5,92 +5,125 @@
 <h1 align="center">SpeakDrop (صدانگار)</h1>
 
 <p align="center">
-  A minimal, local-first Windows voice dictation app powered by <a href="https://github.com/dkaraush/tinyasr">TinyASR</a>.
+  A fast, local-first Windows voice dictation and offline translation desktop app powered by
+  <a href="https://github.com/dkaraush/tinyasr">TinyASR</a> and
+  <a href="https://github.com/dkaraush/tinytranslate">TinyTranslate</a>.
   <br />
-  Hold a global shortcut from any application, speak, and drop transcribed text straight into the active field with zero cloud calls.
+  Hold a global shortcut in any application, speak, and insert transcribed (or translated) text straight into the active field with zero cloud calls.
+</p>
+
+<p align="center">
+  <a href="https://github.com/yahaiz/speakdrop/releases/latest"><strong>Download Latest Setup (Windows x64)</strong></a>
+  &nbsp;|&nbsp;
+  <a href="https://github.com/yahaiz/speakdrop/releases">All Releases</a>
+  &nbsp;|&nbsp;
+  <a href="LICENSE">GPL-3.0-or-later</a>
 </p>
 
 ---
 
-## Features
+## Highlights
 
-- **Completely local and private**: Runs quantized INT4 TinyASR models inside a hidden multi-threaded `QWebEngineView` over `127.0.0.1`. Audio never leaves your machine.
-- **Global dictation anywhere**: Works across browsers, messaging apps, editors, office suites, and terminals with a customizable shortcut (default: `Ctrl + Space`).
-- **Hold-to-Talk and Toggle modes**: Hold to speak and release to insert (default), or switch to toggle mode. Press `Esc` to cancel.
-- **Direct Unicode text insertion**: Types text via Win32 `SendInput` (`KEYEVENTF_UNICODE`) without touching your clipboard, independent of keyboard layout (Persian, English, Arabic, Russian, German, ZWNJ, punctuation).
-- **Live streaming or single-batch insertion**: Choose between inserting once after finalization (`batch`) or typing newly committed phrases live (`streaming`).
-- **Six animated floating capsule styles**: `Obsidian Glass`, `Dynamic Island`, `Porcelain`, `Smoked Pearl`, `Frost Island`, and `Titanium`, each with its own frame-rate-independent spring physics and motion profile.
-- **Media file transcription (Drag & Drop)**: Drop or browse `.mp3`, `.wav`, `.m4a`, `.ogg`, `.flac`, `.aac`, `.opus`, `.mp4`, `.webm`, `.mkv`, or `.mov` files and export real timestamped `.srt` subtitles or `.txt`.
-- **In-dashboard model downloader**: Download missing language packs straight from the dashboard with live progress.
-- **Structured Text Polish rules**: Replace common words or phrases with optional Unicode/ZWNJ-aware whole-word matching and a live test preview.
-- **Optional stereo micro-earcons**: Off by default; choose from `Wood` (default), `Bubble`, or `Glass` with volume control and live preview.
-- **Five-language interface**: Full RTL/LTR support for Persian, English, Arabic, Russian, and German. Light theme is default, with Dark and System options independent from the capsule style.
+- **100% local and private**: Runs quantized TinyASR speech recognition and optional TinyTranslate machine translation inside WebAssembly on your CPU. Audio and text never leave your device.
+- **Lightweight WebView2 architecture**: Powered by Microsoft Edge WebView2 (no bundled Chromium engine), keeping the Windows installer around 50 MB.
+- **Global dictation everywhere**: Works across browsers, messaging apps, editors, office suites, and terminals with a customizable shortcut (default: `Ctrl + Space`).
+- **Hold-to-Talk and Toggle modes**: Hold to speak and release to insert, or toggle recording on/off. Press `Esc` to cancel.
+- **Direct Unicode text insertion**: Types text via Win32 `SendInput` (`KEYEVENTF_UNICODE`) independent of your active keyboard layout (Persian, English, Arabic, Russian, German, ZWNJ, punctuation), with optional clipboard restore.
+- **Optional offline translation (TinyTranslate, Apache-2.0)**: Dedicated Translate page with live streaming output, auto-translate on typing, formality control, and optional automatic translation during dictation. Modular language packs (~24 MB core + ~10 MB per language) load lazily only when used.
+- **Voice Studio (Simple and Advanced modes)**: Start in a distraction-free Simple mode or switch to the full Advanced workspace with a collapsible sidebar and live status badges.
+- **First-run Welcome Wizard**: Guided 4-step setup covering language, model selection with exact MB sizes, capsule placement, and interface mode.
+- **Dedicated Media Transcribe page**: Queue and transcribe `.mp3`, `.wav`, `.m4a`, `.ogg`, `.flac`, `.aac`, `.opus`, `.mp4`, `.webm`, `.mkv`, or `.mov` files with progress tracking, export to `.srt` / `.vtt` / `.txt`, and one-click send to Translate.
+- **Dynamic Model Catalog**: Browse, download, cancel, update, and delete 38+ TinyASR speech models straight from the app, fetched dynamically from GitHub.
+- **Structured Text Polish rules**: Automatically replace common words or phrases with optional Unicode/ZWNJ-aware whole-word matching and a live test area.
+- **Optional stereo micro-earcons**: Off by default; choose from `Wood`, `Bubble`, or `Glass` with volume control and preview.
+- **In-app updater**: Check for new GitHub Releases, review release notes, and install updates seamlessly from inside the dashboard.
+- **Five-language UI**: Full RTL/LTR support for Persian, English, Arabic, Russian, and German. Dashboard theme (`Light` default, `Dark`, `System`) is completely independent from the floating capsule.
+
+---
+
+## Appearance and Capsule Studio
+
+The **Appearance** page provides a 3-tab studio (`Capsule`, `Placement`, `Dashboard & Data`) with a live interactive preview powered by your actual Windows desktop wallpaper:
+
+- **Six capsule styles**: `Obsidian Glass`, `Dynamic Island` (pure `#000000`, borderless), `Porcelain`, `Smoked Pearl`, `Frost Island`, and `Titanium`.
+- **Five selectable motions**: `Liquid Bloom`, `Aurora Ribbon`, `Harmonic EQ`, `Magnetic Prism`, and `Kinetic Morph`.
+- **Five choreographed transitions**: `Silk Drift`, `Droplet Snap`, `Aperture Shutter`, `Fluid Carry`, and `Focus Pulse` with instant replay.
+- **Floating or Edge-Attached Droplet mode**: Float cleanly near any edge or fuse flush to the monitor bezel as a smooth concave-ear droplet. Middle-left and middle-right edge droplets automatically adapt into a sleek vertical equalizer sliver.
+- **3x3 screen anchor grid + taskbar awareness**: Position on any corner, center edge, or custom drag coordinate, with a toggle to respect or ignore Windows taskbar space on any side (bottom, top, left, or right).
+- **Stateful desktop preview**: Preview `Listening`, `With text`, `Translating`, or `Done` both inside the studio and on the real Windows desktop.
 
 ---
 
 ## Screenshots
 
-| Appearance — Light (Default) | Appearance — Dark |
+| Overview (Persian, Light) | Offline Translation (TinyTranslate) |
 | :---: | :---: |
-| ![SpeakDrop Appearance Light](docs/assets/appearance-new-light.png) | ![SpeakDrop Appearance Dark](docs/assets/appearance-new-dark.png) |
+| ![SpeakDrop Overview](docs/assets/readme-overview-fa.png) | ![SpeakDrop Offline Translate](docs/assets/readme-translate-fa.png) |
+
+| Appearance Studio — Light (Dynamic Island) | Appearance Studio — Dark (Obsidian + Prism) |
+| :---: | :---: |
+| ![SpeakDrop Appearance Light](docs/assets/readme-appearance-capsule-fa.png) | ![SpeakDrop Appearance Dark](docs/assets/readme-appearance-dark-en.png) |
+
+| Placement Studio (16:9 Monitor + Edge Droplet) | Media File Transcription (SRT / VTT / TXT) |
+| :---: | :---: |
+| ![SpeakDrop Placement Studio](docs/assets/readme-placement-fa.png) | ![SpeakDrop Media Transcribe](docs/assets/readme-transcribe-fa.png) |
 
 ---
 
-## Requirements
+## System Requirements
 
-- Windows 10 or Windows 11
-- Python 3.10 or newer
-- Microphone input device
-- `ffmpeg` on `PATH` (only required for Drag & Drop audio/video file transcription)
+No dedicated GPU is required. All speech recognition and translation run on the CPU via WebAssembly.
 
-Install Python dependencies:
-
-```bash
-pip install -r requirements.txt
-```
+| Component | Minimum | Recommended |
+| :--- | :--- | :--- |
+| **OS** | Windows 10 (64-bit) or Windows 11 (x64) | Windows 11 (x64) |
+| **Runtime** | Microsoft Edge WebView2 Runtime | Preinstalled on Win 11 / updated Win 10 |
+| **CPU** | Dual-core x86_64 with SIMD | Quad-core with AVX2 |
+| **RAM** | 4 GB | 8 GB (for translation or long media files) |
+| **Disk Space** | ~200 MB free (app + 1 ASR model) | 500 MB - 1 GB free |
+| **Internet** | Initial model download & update checks only | Fully offline after download |
+| **Optional** | `ffmpeg` on `PATH` for non-WAV media files | Microphone input for live dictation |
 
 ---
 
-## Models
+## Installation
 
-Download models directly from the **Dictation** page inside SpeakDrop, or manually place them in `models/`:
+### Option 1: Windows Installer (Recommended)
 
-| File | Description | Approx. Size |
-| :--- | :--- | :---: |
-| `en-fa.tzf.gz` | Bilingual English + Persian (default) | 28.7 MB |
-| `fa.tzf.gz` | Dedicated Persian v2 (ZWNJ-preserving, colloquial) | 34.2 MB |
-| `en-ru-uk.tzf.gz` | English, Russian, Ukrainian | 33.4 MB |
-| `silero_vad.onnx.gz` | Voice Activity Detection (required) | 1.9 MB |
-| `tinypar.tpar.gz` | Automatic paragraph splitting (optional) | 0.7 MB |
+Download the latest `SpeakDrop-Setup-*.exe` from [GitHub Releases](https://github.com/yahaiz/speakdrop/releases/latest) and run it. No Python installation is required.
 
-Manual download commands (from [dkaraush/tinyasr](https://github.com/dkaraush/tinyasr) / [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR)):
+On first launch, the Welcome Wizard guides you through downloading your preferred speech model.
+
+### Option 2: Run from Source
 
 ```powershell
-curl.exe -sSL -o models/silero_vad.onnx.gz https://raw.githubusercontent.com/dkaraush/tinyasr/main/models/silero_vad.onnx.gz
-curl.exe -sSL -o models/tinypar.tpar.gz https://raw.githubusercontent.com/dkaraush/tinyasr/main/models/tinypar.tpar.gz
-curl.exe -sSL -o models/en-fa.tzf.gz https://raw.githubusercontent.com/dkaraush/tinyasr/main/models/en-fa.tzf.gz
-curl.exe -sSL -o models/fa.tzf.gz https://raw.githubusercontent.com/dkaraush/tinyasr/main/models/fa.tzf.gz
-```
-
----
-
-## Usage
-
-Install **Desktop** and **Start Menu** shortcuts with the SpeakDrop icon:
-
-```bash
-python install_shortcuts.py
-```
-
-Or run directly:
-
-```bash
+git clone https://github.com/yahaiz/speakdrop.git
+cd speakdrop
+pip install -r requirements.txt
 python app/main.py
 ```
 
 Pass `--tray` to launch silently in the system tray.
 
-### Default Controls
+To create Desktop and Start Menu shortcuts:
+
+```powershell
+python install_shortcuts.py
+```
+
+---
+
+## Models and Translation Packs
+
+Models are downloaded on demand inside SpeakDrop from [dkaraush/tinyasr](https://github.com/dkaraush/tinyasr) and stored in `models/` (or `%LOCALAPPDATA%\SpeakDrop\models\` for installed builds):
+
+- **Featured ASR models**: `en-fa.tzf` (28.7 MB), `fa.tzf` (34.2 MB), `en-ru-uk.tzf` (33.4 MB), plus 35+ additional languages via the live remote catalog.
+- **Required helper files** (auto-downloaded): `silero_vad.onnx.gz`, `tinypar.tpar.gz`, `tinylid.bin.gz`.
+- **Optional TinyTranslate packs**: `core.ttpack.gz` (~24 MB) plus modular per-language packs (~10 MB per language), downloaded only when you use offline translation.
+
+---
+
+## Default Controls
 
 | Action | Default |
 | :--- | :--- |
@@ -98,7 +131,7 @@ Pass `--tray` to launch silently in the system tray.
 | Cancel active recording | `Esc` |
 | Switch model or UI language | Right-click system tray icon |
 | Open dashboard | Launch from Desktop/Start Menu or double-click tray icon |
-| Reposition floating capsule | Click any tile in Appearance or drag the capsule directly |
+| Reposition floating capsule | Pick any tile in Appearance -> Placement, or drag the capsule directly |
 
 ---
 
@@ -108,21 +141,23 @@ Pass `--tray` to launch silently in the system tray.
 flowchart LR
     HK["Global Hotkey\n(Ctrl+Space / Custom)"] --> CTRL["DictationController\n(app/main.py)"]
     CTRL --> MIC["MicRecorder\n(sounddevice, 16 kHz)"]
-    CTRL --> PILL["FloatingPill HUD\n(Spring Physics QPainter)"]
-    CTRL --> DASH["SpeakDrop Dashboard\n(HTML/CSS/JS QWebEngineView)"]
+    CTRL --> PILL["FloatingPill HUD\n(QPainter Spring Physics)"]
+    CTRL --> DASH["Dashboard UI\n(Edge WebView2)"]
     CTRL --> TRAY["System Tray"]
-    MIC --> ENG["TinyASRWasmEngine\n(Hidden QWebEngineView)"]
+    MIC --> ENG["TinyASR + TinyTranslate\n(Hidden WebView2 WASM)"]
     SRV["LocalAssetServer\n(127.0.0.1 + COOP/COEP)"] --> ENG
-    ENG -->|"Committed / Final Text"| CTRL
+    SRV --> DASH
+    SRV -->|"/api/wallpaper"| DASH
+    ENG -->|"Final / Translated Text"| CTRL
     CTRL -->|"KEYEVENTF_UNICODE"| APP["Active Windows App"]
-    CTRL --> HIST["Local History JSON\n(.tinyasr_data/)"]
+    CTRL --> HIST["Local History & Settings\n(%LOCALAPPDATA%/SpeakDrop)"]
 ```
 
 ---
 
 ## Testing
 
-```bash
+```powershell
 python -m unittest discover -s tests -v
 ```
 
@@ -130,6 +165,10 @@ python -m unittest discover -s tests -v
 
 ## Attribution and License
 
-SpeakDrop is an independent desktop application powered by [TinyASR](https://github.com/dkaraush/tinyasr) (by Telegram / dkaraush) and [Silero VAD](https://github.com/snakers4/silero-vad).
+SpeakDrop is an independent desktop application powered by:
+
+- [TinyASR](https://github.com/dkaraush/tinyasr) by Telegram / dkaraush (offline speech recognition)
+- [TinyTranslate](https://github.com/dkaraush/tinytranslate) by Telegram / dkaraush (optional offline translation, **Apache License 2.0**)
+- [Silero VAD](https://github.com/snakers4/silero-vad) (voice activity detection)
 
 This project is licensed under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`). See [LICENSE](LICENSE) for details.
